@@ -104,11 +104,11 @@ body.resizing iframe { pointer-events: none; }
 .side { order: 1; }
 .splitter[data-split="side"] { order: 2; }
 .workspace { order: 3; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
-/* One panel next to the rail: the AI chat, components or layers, never two at once (layout.js) */
-.splitter[data-split="chat"] { order: 2; }
-.chat-panel { order: 1; }
-.main.swapped .chat-panel, .main.swapped .side { order: 5; }
-.main.swapped .splitter { order: 4; }
+/* Components / layers on one side, the AI chat as a full-height column on the other (layout.js) */
+.splitter[data-split="chat"] { order: 4; }
+.chat-panel { order: 5; border-left: 1px solid var(--border); }
+.main.swapped .side { order: 5; } .main.swapped .splitter[data-split="side"] { order: 4; }
+.main.swapped .chat-panel { order: 1; border-left: 0; border-right: 1px solid var(--border); } .main.swapped .splitter[data-split="chat"] { order: 2; }
 .main.side-closed .side, .main.side-closed .splitter[data-split="side"] { display: none; }
 .main.chat-closed .chat-panel, .main.chat-closed .splitter[data-split="chat"] { display: none; }
 .main.chat-max .side, .main.chat-max .workspace, .main.chat-max .splitter { display: none; }
@@ -1303,3 +1303,68 @@ body.chat-float .canvas-empty .empty-cards { margin-top: 18px; }
 .empty-kyvon { margin-top: 14px; font: 12px/1.5 var(--mono, "JetBrains Mono", monospace); color: var(--muted, #8a8a8a); text-decoration: none; pointer-events: auto; opacity: .8; transition: opacity .2s, color .2s; animation: empty-rise .5s .34s var(--ease-out) both; }
 .empty-kyvon b { font-weight: 500; color: var(--text, #ddd); }
 .empty-kyvon:hover { opacity: 1; color: var(--accent, #e4572e); }
+
+/* quick AI under one selected block (studio.js placeQuickAI) */
+.quick-ai { position: absolute; left: 0; top: 0; z-index: 31; display: flex; align-items: center; gap: 4px; width: 360px; max-width: calc(100% - 24px); padding: 4px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--panel-2); box-shadow: 0 16px 40px #000c; flex-wrap: wrap; }
+.quick-ai.hidden { display: none; }
+.quick-ai input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.quick-ai > button { width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--accent); color: var(--on-accent); font-size: 14px; cursor: pointer; }
+.qa-chips { display: flex; gap: 4px; width: 100%; padding: 0 2px 2px; }
+.qa-chips button { height: 24px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+.qa-chips button:hover { color: var(--text); border-color: var(--border-2); }
+.preview-note.phone-fix { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ── title bar, one quiet line (2026-12-17): name · modes · undo redo, sign in, publish (the one accent), export ── */
+.titlebar { height: 46px; }
+.titlebar .icon-btn { width: 30px; padding: 0; justify-content: center; border-color: transparent; background: transparent; color: var(--muted); }
+.titlebar .icon-btn:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.titlebar .ghost-btn { border-color: transparent; background: transparent; color: var(--muted); }
+.titlebar .ghost-btn:hover { color: var(--text); background: var(--hover); }
+.titlebar .account { margin-right: 2px; padding-right: 8px; }
+.titlebar #export { background: transparent; }
+.titlebar .pub-btn { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.titlebar .pub-btn:hover { filter: brightness(1.08); }
+.titlebar .pub-btn .pub-dot { background: var(--on-accent); }
+.tb-menu .gh-star.in-menu, .tb-menu .donate-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; margin: 0; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: 12px; text-decoration: none; }
+.tb-menu .gh-star.in-menu:hover, .tb-menu .donate-btn:hover { background: var(--hover); color: var(--text); }
+.tb-menu .gh-star.in-menu svg { width: 14px; height: 14px; }
+@media (max-width: 1600px) { .tb-menu .donate-btn { display: flex; } }
+
+/* ── empty canvas, one way in (2026-12-17): a prompt, three ideas, quiet alternatives ── */
+.canvas-empty h2 { margin: 0 0 18px; font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
+.empty-prompt { display: flex; align-items: center; gap: 8px; width: min(620px, 100%); padding: 6px 6px 6px 14px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--panel); pointer-events: auto; box-shadow: 0 20px 50px -30px #000; animation: empty-rise .5s .08s var(--ease-out) both; }
+.empty-prompt:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--border-2)); }
+.empty-prompt input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 14.5px; }
+.empty-prompt .btn { height: 38px; padding: 0 16px; border-radius: 8px; }
+.empty-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 640px; margin-top: 12px; pointer-events: auto; animation: empty-rise .5s .14s var(--ease-out) both; }
+.empty-chips button { padding: 5px 11px; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; transition: color .15s, border-color .15s; }
+.empty-chips button:hover { color: var(--text); border-color: var(--border-2); }
+.empty-alt { display: flex; gap: 4px; margin-top: 22px; pointer-events: auto; animation: empty-rise .5s .2s var(--ease-out) both; }
+.empty-alt button, .canvas-empty .empty-start button { padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.empty-alt button + button::before { content: "·"; margin-right: 10px; color: var(--subtle, #555); }
+.empty-alt button:hover, .canvas-empty .empty-start button:hover { color: var(--text); }
+.canvas-empty .empty-start { display: flex; align-items: center; gap: 2px; width: auto; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--subtle, #666); font-size: 12px; pointer-events: auto; box-shadow: none; }
+.canvas-empty .empty-start span { margin-right: 4px; }
+.canvas-empty.on-light .empty-prompt { background: #fff; border-color: #0000001f; }
+.canvas-empty.on-light .empty-prompt input { color: #18181b; }
+
+/* ── components panel: chips + one category's previews (2026-12-17) ── */
+.cat-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); }
+.cat-chips.dim { opacity: .6; }
+.cat-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+.cat-chip .cat-icon { width: 13px; height: 13px; color: inherit; }
+.cat-chip em { color: var(--subtle); font-style: normal; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.cat-chip:hover { color: var(--text); border-color: var(--border-2); }
+.cat-chip.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, var(--border-2)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cat-chip.on .cat-icon { color: var(--accent-text); }
+.library > .cat-body { padding-top: 10px; scroll-margin-top: 0; }
+.lib-note { padding: 10px 12px 0; color: var(--subtle); font-size: 11px; }
+.guide-more { margin-top: 8px; }
+.guide-more > summary { color: var(--subtle); font-size: 11px; cursor: pointer; list-style: none; }
+.guide-more > summary::-webkit-details-marker { display: none; }
+.guide-more > summary:hover { color: var(--muted); }
+.message.assistant.welcome p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+/* with the chat docked the canvas is narrower: the toolbar may take two rows instead of hiding its right half */
+@container (max-width: 900px) { .canvas-toolbar { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 4px; padding-top: 6px; padding-bottom: 6px; overflow: visible; } .canvas-toolbar .lbl { display: none; } }
+html body .tb-menu .gh-star.in-menu > span:not(.gh-count) { display: inline; } /* in the More menu there is room for "Star" */
+.tb-menu .gh-star.in-menu .gh-count { margin-left: auto; color: var(--subtle); }

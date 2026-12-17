@@ -90,9 +90,9 @@
     </div>
     <div class="tb-center"><span class="muted">~/</span><span id="projectName" contenteditable="plaintext-only" spellcheck="false" title="Click to rename">my-interface</span><span class="muted">.html</span></div>
     <div class="tb-right">
-      <button class="btn" id="undo" title="Undo (Ctrl+Z)">↶ undo</button>
-      <button class="btn" id="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷ redo</button>
-      <button class="btn primary" id="export" title="Export: HTML, Roblox Luau, LÖVE, React, Vue, Svelte and more">export ↓</button>
+      <button class="btn icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="btn icon-btn" id="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button class="btn" id="export" title="Export: HTML, Roblox Luau, LÖVE, React, Vue, Svelte and more">export</button>
     </div>
   </header>
 
@@ -120,7 +120,7 @@
         <div class="search-wrap"><span>/</span><input id="catalogSearch" placeholder="search components" aria-label="Search components"></div>
         <div class="library" id="library"></div>
         <div class="sidebar-bottom"><button class="btn block" id="addCode">+ add your own html/css</button>
-          <nav class="guide-links" aria-label="Guides"><span>guides</span><a href="/roblox-ui-builder">Roblox UI builder</a><a href="/ai-ui-generator">AI UI generator</a><a href="/components">500+ components</a><a href="/html-to-react-vue-svelte">HTML to React, Vue &amp; Svelte</a><a href="/love2d-ui">LÖVE 2D UI</a><a href="/gallery">Gallery</a><a href="/top-ai">Top AI models</a><a href="/ai-models">AI models tested</a><a href="/changelog">What's new</a><a href="https://kyvon.org/" target="_blank" rel="noopener">Kyvon AI chat</a></nav></div>
+          <details class="guide-more"><summary>guides</summary><nav class="guide-links" aria-label="Guides"><a href="/roblox-ui-builder">Roblox UI builder</a><a href="/ai-ui-generator">AI UI generator</a><a href="/components">500+ components</a><a href="/html-to-react-vue-svelte">HTML to React, Vue &amp; Svelte</a><a href="/love2d-ui">LÖVE 2D UI</a><a href="/gallery">Gallery</a><a href="/top-ai">Top AI models</a><a href="/ai-models">AI models tested</a><a href="/changelog">What's new</a><a href="https://kyvon.org/" target="_blank" rel="noopener">Kyvon AI chat</a></nav></details></div>
       </div>
       <div class="view hidden" data-view-body="layers">
         <div class="layers" id="layers"></div>
@@ -186,21 +186,18 @@
           </div>
         </div>
         <div class="canvas-empty hidden" id="canvasEmpty">
-          <img class="empty-logo" src="/favicon.svg?v=4" alt="" width="56" height="56">
-          <h2>What are we building today?</h2>
-          <p>Pick a starting point — you can mix all three.</p>
-          <div class="empty-cards">
-            <button class="empty-card" data-empty="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M17.5 14v7M14 17.5h7"/></svg><b>Add blocks</b><span>500+ ready components</span></button>
-            <button class="empty-card" data-empty="welcome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><b>Use a template</b><span>landing, dashboard, shop…</span></button>
-            <button class="empty-card" data-empty="Build a landing page for a coffee shop: header, hero, drinks menu and footer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><b>Ask the AI</b><span>“a coffee shop landing page”</span></button>
-            <button class="empty-card" data-empty="screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>From a screenshot</b><span>paste, drop or pick any design</span></button>
+          <h2>What are we building?</h2>
+          <form class="empty-prompt" id="emptyPrompt" autocomplete="off">
+            <input id="emptyIdea" placeholder="Describe a page… e.g. a coffee shop landing page" aria-label="Describe a page">
+            <button class="btn primary" type="submit">Build it</button>
+          </form>
+          <div class="empty-chips">
+            <button type="button" data-empty="Coffee shop landing page with menu and reviews">Coffee shop landing page with menu and reviews</button>
+            <button type="button" data-empty="Portfolio for a product designer">Portfolio for a product designer</button>
+            <button type="button" data-empty="Dark analytics dashboard">Dark analytics dashboard</button>
           </div>
-          <div class="empty-start" id="emptyStart">
-            <div class="es-head"><b>Get started</b><span>The free AI works right away. For stronger models, sign in with OpenRouter in one click (300+ models, many free) or paste your own key.</span></div>
-            <div class="es-ctas"><button class="btn primary es-cta" type="button" data-or-connect>Sign in with OpenRouter</button><button class="btn es-cta" type="button" data-start-keys>Paste an API key</button></div>
-            <div class="es-logos" id="esLogos"></div>
-          </div>
-          <a class="empty-kyvon" href="https://kyvon.org/" target="_blank" rel="noopener">Just want to talk an idea through? <b>Try Kyvon</b>, a free AI chat from the same maker →</a>
+          <div class="empty-alt"><button type="button" data-empty="welcome">start from a template</button><button type="button" data-empty="library">add blocks by hand</button><button type="button" data-empty="screenshot">from a screenshot</button></div>
+          <div class="empty-start" id="emptyStart"><span>Stronger models:</span><button type="button" data-or-connect>sign in with OpenRouter</button><button type="button" data-start-keys>paste a key</button></div>
         </div>
       </div>
     </main>
@@ -218,7 +215,7 @@
           <button data-panel-action="close" data-panel="chat" title="Hide (Ctrl+Shift+B)">×</button>
         </div>
       </div>
-      <div class="chat-messages" id="messages"><div class="message assistant welcome"><strong>What should we build?</strong><p>Describe a component or a whole page and I'll assemble it on the canvas. To change an element, select it or right-click it → “Edit with AI”.</p><div class="welcome-ideas"><button type="button" data-idea>A landing page for a coffee shop</button><button type="button" data-idea>A pricing section with three plans</button><button type="button" data-idea>A Roblox shop menu with 6 items</button></div></div></div>
+      <div class="chat-messages" id="messages"><div class="message assistant welcome"><p>Ask for a page or a block, or select something on the canvas and say what to change.</p></div></div>
       <div id="chatStatus" class="status"></div>
       <div id="react-composer"></div>
       <div class="composer-legacy"><textarea id="prompt" aria-label="Message to AI"></textarea><div class="composer-footer"><select id="model" class="model" aria-label="Model"><option value="openrouter/free">Auto</option></select><button class="send" id="send" aria-label="Send">↑</button></div></div>

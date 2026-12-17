@@ -1,28 +1,28 @@
-// VS Code-style layout: a rail of icons and ONE panel next to it. The panel shows the AI chat,
-// the components or the layers — one at a time — so the canvas keeps the rest of the screen.
-// Drag the splitter to resize (each view keeps its own width), hide the panel, move it to the
-// other side, maximize the chat. Everything is remembered.
+// Layout: a rail of icons, the components / layers panel on one side and the AI chat as a full-height
+// column on the other (2026-12-17; before that it was one panel at a time). Either can be hidden, resized
+// with its splitter or swapped to the other side; the chat can also float over the canvas or fill the screen.
+// Everything is remembered.
 import logoSvg from './src/logo.svg?raw';
 const $ = id => document.getElementById(id);
-const KEY = 'oc-layout2';
-const DEFAULTS = { sideW: 280, chatW: 380, open: true, swapped: false, chatMax: false, view: 'chat', float: true, floatOpen: true, fx: null, fy: null, fw: 400, fh: 560, edge: null, fcHidden: false };
+const KEY = 'oc-layout3';
+// open / side: the components-or-layers panel; chatOpen: the chat column; float: the chat as a window over the canvas
+const DEFAULTS = { sideW: 264, chatW: 380, open: true, side: 'library', chatOpen: true, swapped: false, chatMax: false, float: false, floatOpen: true, fx: null, fy: null, fw: 400, fh: 560, edge: null, fcHidden: false };
 let L = { ...DEFAULTS };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (saved) L = { ...DEFAULTS, ...saved };
-  else { // carry over widths and side from the old two-panel layout
-    const old = JSON.parse(localStorage.getItem('oc-layout') || '{}');
-    for (const k of ['sideW', 'chatW', 'swapped']) if (old[k] != null) L[k] = old[k];
+  else { // carry over widths from the one-panel layout; everyone starts with the chat docked as a column
+    const old = JSON.parse(localStorage.getItem('oc-layout2') || '{}');
+    for (const k of ['sideW', 'chatW', 'fw', 'fh']) if (old[k] != null) L[k] = old[k];
   }
 } catch {}
 const VIEWS = ['chat', 'library', 'layers'];
-if (!VIEWS.includes(L.view)) L.view = 'chat';
+if (!['library', 'layers'].includes(L.side)) L.side = 'library';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch {} };
 
 const main = $('main'), side = $('sidePanel'), chat = $('chatPanel');
 const LIMITS = { side: [200, 560], chat: [280, 900] };
 const TITLES = { library: 'components', layers: 'layers' };
-const isChat = () => L.view === 'chat';
 
 // Floating chat (desktop): the answers live in a rounded window over the canvas that you drag by its head and
 // resize from the corner; the message box is a pill at the bottom of the canvas. "dock" puts both back in the panel.
@@ -91,15 +91,15 @@ function apply(){
   document.body.classList.toggle('chat-float', fl);
   placeComposer(fl);
   if (fl) {
-    main.classList.toggle('side-closed', !L.open || isChat());
+    main.classList.toggle('side-closed', !L.open);
     main.classList.toggle('chat-closed', !L.floatOpen);
     chat.classList.toggle('edged', !!L.edge); chat.dataset.edge = L.edge || '';
     main.classList.remove('chat-max');
     side.style.width = L.sideW + 'px';
     requestAnimationFrame(clampFloat);
-    document.querySelectorAll('.activitybar [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'chat' ? L.floatOpen : L.open && b.dataset.view === L.view));
-    document.querySelectorAll('[data-view-body]').forEach(v => v.classList.toggle('hidden', v.dataset.viewBody !== L.view));
-    if (TITLES[L.view]) $('sideTitle').textContent = TITLES[L.view];
+    document.querySelectorAll('.activitybar [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'chat' ? L.floatOpen : L.open && b.dataset.view === L.side));
+    document.querySelectorAll('[data-view-body]').forEach(v => v.classList.toggle('hidden', v.dataset.viewBody !== L.side));
+    $('sideTitle').textContent = TITLES[L.side];
     save(); requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     return;
   }
@@ -107,12 +107,12 @@ function apply(){
   side.style.width = L.sideW + 'px';
   chat.style.width = L.chatW + 'px';
   main.classList.toggle('swapped', L.swapped);
-  main.classList.toggle('side-closed', !L.open || isChat());
-  main.classList.toggle('chat-closed', !L.open || !isChat());
-  main.classList.toggle('chat-max', L.chatMax && L.open && isChat());
-  document.querySelectorAll('[data-view-body]').forEach(v => v.classList.toggle('hidden', v.dataset.viewBody !== L.view));
-  if (TITLES[L.view]) $('sideTitle').textContent = TITLES[L.view];
-  document.querySelectorAll('.activitybar [data-view]').forEach(b => b.classList.toggle('active', L.open && b.dataset.view === L.view));
+  main.classList.toggle('side-closed', !L.open);
+  main.classList.toggle('chat-closed', !L.chatOpen);
+  main.classList.toggle('chat-max', L.chatMax && L.chatOpen);
+  document.querySelectorAll('[data-view-body]').forEach(v => v.classList.toggle('hidden', v.dataset.viewBody !== L.side));
+  $('sideTitle').textContent = TITLES[L.side];
+  document.querySelectorAll('.activitybar [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'chat' ? L.chatOpen : L.open && b.dataset.view === L.side));
   const max = document.querySelector('[data-panel-action="max"]');
   max.textContent = L.chatMax ? '⤡' : '⤢';
   max.title = L.chatMax ? 'Restore size' : 'Maximize';
@@ -121,18 +121,26 @@ function apply(){
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
 
-export function showView(view){ if (!VIEWS.includes(view)) return; if (view === 'chat' && floating()) { L.floatOpen = true; if (L.edge) unEdge(); else apply(); return; } L.view = view; L.open = true; if (view !== 'chat') L.chatMax = false; apply(); }
+export function showView(view){
+  if (!VIEWS.includes(view)) return;
+  if (view === 'chat') { if (floating()) { L.floatOpen = true; if (L.edge) return unEdge(); } else L.chatOpen = true; return apply(); }
+  L.side = view; L.open = true; L.chatMax = false; apply();
+}
 export function openChat(){ showView('chat'); }
-// a rail button or shortcut: open that view, or hide the panel when it is already showing it
-function toggleView(view){ if (view === 'chat' && floating()) { L.floatOpen = !L.floatOpen; apply(); return; } if (L.open && L.view === view) { L.open = false; L.chatMax = false; apply(); } else showView(view); }
+// a rail button or shortcut: open that view, or hide it when it is already showing
+function toggleView(view){
+  if (view === 'chat') { if (floating()) L.floatOpen = !L.floatOpen; else { L.chatOpen = !L.chatOpen; L.chatMax = false; } return apply(); }
+  if (L.open && L.side === view) { L.open = false; apply(); } else showView(view);
+}
 
 document.querySelectorAll('.activitybar [data-view]').forEach(b => b.onclick = () => toggleView(b.dataset.view));
 
 document.querySelectorAll('[data-panel-action]').forEach(b => b.onclick = () => {
   const a = b.dataset.panelAction;
   if (a === 'close' && floating() && b.dataset.panel === 'chat') { chat.classList.add('closing'); setTimeout(() => { chat.classList.remove('closing'); L.floatOpen = false; apply(); }, 200); return; }
-  if (a === 'close') { L.open = false; L.chatMax = false; }
-  if (a === 'swap' && b.dataset.panel === 'chat') { L.float = !L.float; if (L.float) L.floatOpen = true; else { L.view = 'chat'; L.open = true; } apply(); return; }
+  if (a === 'close' && b.dataset.panel === 'chat') { L.chatOpen = false; L.chatMax = false; }
+  else if (a === 'close') L.open = false;
+  if (a === 'swap' && b.dataset.panel === 'chat') { L.float = !L.float; if (L.float) L.floatOpen = true; else L.chatOpen = true; apply(); return; }
   if (a === 'swap') L.swapped = !L.swapped;
   if (a === 'max') L.chatMax = !L.chatMax;
   apply();
@@ -169,7 +177,7 @@ document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b') return;
   e.preventDefault();
   if (e.shiftKey) toggleView('chat');
-  else if (L.open) { L.open = false; L.chatMax = false; apply(); } else showView(L.view);
+  else if (L.open) { L.open = false; apply(); } else showView(L.side);
 });
 window.addEventListener('oc:open-chat', openChat);
 window.addEventListener('oc:layout', () => apply());

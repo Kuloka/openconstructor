@@ -194,8 +194,9 @@ acc.className = 'account';
 document.querySelector('.tb-right').prepend(acc);
 function renderAccount(){
   if (!user) {
-    acc.innerHTML = `<button class="btn" id="loginBtn">sign in</button><button class="btn accent-outline" id="signupBtn">sign up</button>`;
-    $('loginBtn').onclick = () => openAuth('signin'); $('signupBtn').onclick = () => openAuth('signup');
+    // one quiet button: the dialog has both "sign in" and "create account"
+    acc.innerHTML = `<button class="btn ghost-btn" id="loginBtn">sign in</button>`;
+    $('loginBtn').onclick = () => openAuth('signin');
     return;
   }
   // Name and avatar come from Google/GitHub — escape before inserting into HTML

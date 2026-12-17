@@ -6,6 +6,7 @@
 // everything else -> the static site (assets binding, SPA fallback)
 import { sponsorsWebhook, proStatus, proAI, isPro, ownerIsPro, withDesignRules, forgetPro } from './server/pro.js';
 import { patreonStart, patreonCallback, patreonWebhook } from './server/patreon.js';
+import { telegramApi, telegramWebhook, notifyTelegram } from './server/telegram.js';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,47}$/;
 const HOME = 'https://openconstructor.pw';
@@ -171,7 +172,7 @@ async function formSubmit(request, env, ctx, slug){
     console.error('form: store failed', slug, err?.message);
     return notice(502, 'not sent', 'Your message could not be sent right now. Please try again in a minute.', back);
   }
-  ctx.waitUntil(notifyAuthor(env, slug, data).catch(err => console.error('form: e-mail failed', slug, err?.message)));
+  ctx.waitUntil(notifyAuthor(env, slug, data).catch(err => console.error('form: notify failed', slug, err?.message)));
   return thanks();
 }
 
@@ -223,25 +224,28 @@ async function dbApi(request, env, slug, url){
 //   RESEND_API_KEY             — wrangler secret put RESEND_API_KEY
 //   SUPABASE_SERVICE_ROLE_KEY  — to look up the author's address (it never leaves the worker)
 // MAIL_FROM (optional var) — a sender on a domain verified in Resend, default forms@openconstructor.pw
+// The same message also goes to the author's Telegram when they linked one (server/telegram.js).
 async function notifyAuthor(env, slug, data){
-  if (!env.RESEND_API_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return;
   const svc = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, Accept: 'application/json' };
   const base = `${env.SUPABASE_URL}/rest/v1/pages?slug=eq.${encodeURIComponent(slug)}`;
   let r = await fetch(base + '&select=owner,title,notify_email', { headers: svc });
   if (r.status === 400) r = await fetch(base + '&select=owner,title', { headers: svc });
   if (!r.ok) throw new Error(`pages ${r.status}`);
   const page = (await r.json())[0];
-  if (!page || page.notify_email === false) return;
+  if (!page) return;
+  const rows = Object.entries(data).map(([k, v]) => [k, [].concat(v).join(', ')]);
+  const tg = notifyTelegram(env, page.owner, slug, page.title, rows, HOME).catch(err => console.error('form: telegram failed', slug, err?.message));
+  if (!env.RESEND_API_KEY || page.notify_email === false) return tg;
   const u = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${page.owner}`, { headers: svc });
   if (!u.ok) throw new Error(`user ${u.status}`);
   const to = (await u.json())?.email;
-  if (!to) return;
-  const rows = Object.entries(data).map(([k, v]) => [k, [].concat(v).join(', ')]);
+  if (!to) return tg;
   const replyTo = rows.map(([, v]) => v).find(v => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(v.trim()));
   const pageUrl = `${HOME}/p/${slug}`, title = page.title || slug;
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;color:#18181b">
 <p style="margin:0 0 4px;color:#71717a;font-size:13px">New message from your page</p>
-<h2 style="margin:0 0 16px;font-size:20px"><a href="${pageUrl}" style="color:#f2f2f2;text-decoration:none">${esc(title)}</a></h2>
+<h2 style="margin:0 0 16px;font-size:20px"><a href="${pageUrl}" style="color:#18181b;text-decoration:none">${esc(title)}</a></h2>
 <table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map(([k, v]) => `<tr><td style="padding:8px 12px 8px 0;color:#71717a;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:8px 0;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
 <p style="margin:20px 0 0;color:#71717a;font-size:12px">All messages are in the editor: publish → your published pages → ✉. ${replyTo ? 'Reply to this e-mail to answer the sender.' : ''} To stop these e-mails, switch off ✉ e-mail for this page there.</p>
 <p style="margin:8px 0 0;color:#a1a1aa;font-size:12px">openconstructor · <a href="${HOME}" style="color:#a1a1aa">openconstructor.pw</a></p></div>`;
@@ -251,6 +255,7 @@ async function notifyAuthor(env, slug, data){
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM || 'openconstructor <forms@openconstructor.pw>', to: [to], subject: `New message from /p/${slug}`, html, text, ...(replyTo ? { reply_to: replyTo.trim() } : {}) }),
   });
+  await tg;
   if (!res.ok) throw new Error(`resend ${res.status} ${(await res.text()).slice(0, 200)}`);
 }
 
@@ -670,6 +675,7 @@ const RELAY = {
   blockrun: 'https://api.blockrun.ai/v1',
   plugsky: 'https://plugsky.com/v1',
   clod: 'https://api.clod.io/v1',
+  inferbase: 'https://api.inferbase.ai/v1',
 };
 async function relay(request, id, path){
   const base = RELAY[id];
@@ -1294,6 +1300,11 @@ async function route(request, env, ctx){
     }
     if (url.pathname === '/api/patreon/callback') return patreonCallback(env, url, forgetPro);
     if (url.pathname === '/api/patreon/webhook') return patreonWebhook(env, request, forgetPro);
+    if (url.pathname === '/api/telegram/webhook') return request.method === 'POST' ? telegramWebhook(request, env) : fail(405, 'Method not allowed', { Allow: 'POST' });
+    if (url.pathname === '/api/telegram' || url.pathname === '/api/telegram/start') {
+      const t = bearer(request), u = t ? await supabaseUser(env, t) : null;
+      return telegramApi(request, env, url, u?.id || null);
+    }
     if (url.pathname === '/api/ai/quota') return aiQuota(request, env);
     const rm = /^\/api\/relay\/([a-z0-9-]+)\/(models|chat\/completions)$/.exec(url.pathname);
     if (rm) return relay(request, rm[1], rm[2]);

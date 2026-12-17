@@ -384,7 +384,7 @@ addEventListener('resize', layout);
 /* ── Element operations ──────────────────────────────────── */
 // Selection: `selected` is the primary element (AI edits, layers); `picked` holds every selected element (multi-select).
 const picked = new Set();
-function paintSelection(){ for (const [nid, el] of nodes) el.classList.toggle('selected', picked.has(nid)); try { updateAlignBar(); } catch {} }
+function paintSelection(){ for (const [nid, el] of nodes) el.classList.toggle('selected', picked.has(nid)); try { updateAlignBar(); placeQuickAI(); } catch {} }
 function select(id){ selected = id; picked.clear(); if (id) picked.add(id); paintSelection(); renderLayers(); }
 function toggleSelect(id){
   if (picked.has(id)) { picked.delete(id); if (selected === id) selected = [...picked].pop() || null; }
@@ -451,6 +451,40 @@ function alignPicked(kind){
   render();
 }
 alignBar.addEventListener('click', e => { const k = e.target.closest('[data-al]')?.dataset.al; if (k) alignPicked(k); });
+
+/* ── Quick AI: one selected block gets a small prompt right under it ── */
+// What is typed goes through the same chat request (runAI edits the selection), so history and undo work as usual.
+const QUICK_AI = [['Darker', 'Make this block darker, keep it readable'], ['Shorter text', 'Make the text in this block shorter and clearer'], ['For phones', '/mobile']];
+const quickAI = document.createElement('form');
+quickAI.className = 'quick-ai hidden'; quickAI.setAttribute('data-quick-ai', '');
+quickAI.innerHTML = `<input name="q" autocomplete="off" placeholder="${escapeHTML(t('Change this block…'))}" aria-label="${escapeHTML(t('Change this block'))}"><button type="submit" aria-label="${escapeHTML(t('Send'))}">↵</button>
+  <span class="qa-chips">${QUICK_AI.map(([l], i) => `<button type="button" data-qa="${i}">${escapeHTML(t(l))}</button>`).join('')}</span>`;
+document.querySelector('.canvas-wrap').append(quickAI);
+let quickBusy = false, quickLoop = 0;
+// while it shows, it follows its block every frame (drag, zoom, scroll, resize, the block growing)
+function placeQuickAI(){
+  const el = picked.size === 1 && !playing && !quickBusy ? nodes.get(selected) : null;
+  cancelAnimationFrame(quickLoop);
+  if (!el || !el.isConnected) { quickAI.classList.add('hidden'); return; }
+  quickLoop = requestAnimationFrame(placeQuickAI);
+  quickAI.classList.toggle('hidden', el.classList.contains('dragging')); // out of the way while the block is dragged
+  const wrap = quickAI.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const w = quickAI.offsetWidth || 340, h = quickAI.offsetHeight || 40;
+  let top = r.bottom - wrap.top + 10;
+  if (top + h > wrap.height - 12) top = Math.max(12, Math.min(r.top - wrap.top - h - 10, wrap.height - h - 12)); // no room below: above, or pinned inside
+  const left = Math.max(12, Math.min(r.left - wrap.left, wrap.width - w - 12));
+  quickAI.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+function quickSend(text){
+  text = text.trim(); if (!text || !selected) return;
+  quickAI.reset(); $('prompt').value = text; $('send').click();
+}
+quickAI.addEventListener('submit', e => { e.preventDefault(); quickSend(quickAI.q.value); });
+quickAI.addEventListener('click', e => { const i = e.target.closest('[data-qa]')?.dataset.qa; if (i != null) quickSend(QUICK_AI[i][1]); });
+quickAI.addEventListener('pointerdown', e => e.stopPropagation());
+quickAI.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { quickAI.q.blur(); select(null); } });
+addEventListener('oc:ai-start', () => { quickBusy = true; placeQuickAI(); });
+addEventListener('oc:ai-idle', () => { quickBusy = false; placeQuickAI(); });
 
 /* ── Marquee: Shift + drag on empty space selects everything it touches ── */
 const marquee = document.createElement('div'); marquee.className = 'marquee hidden'; board.append(marquee);
@@ -859,9 +893,10 @@ document.addEventListener('keydown', e => {
 });
 
 /* ── Catalog ─────────────────────────────────────────────── */
-// Sections are a collapsible list; only open sections render their previews.
-// While searching, every section with a match is shown expanded.
-const openCats = new Set(store.get('oc-cats-open', [CATEGORIES[0].id]));
+// A row of category chips and the previews of ONE category under it (only those render their frames).
+// Searching shows the matches from every category instead. (Until 2026-12-17: a list of collapsible sections.)
+let activeCat = store.get('oc-cat', null);
+const SEARCH_MAX = 60;
 const catChevron = '<svg class="cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
 const catIcon = c => `<svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${c.icon || ''}</svg>`;
 
@@ -875,7 +910,7 @@ function saveMine(id){
   if (JSON.stringify(entry).length > MINE_MAX) { setState('this element is too large to save — big pictures inside', 'warn'); return; }
   const next = [entry, ...mine];
   try { localStorage.setItem(MINE_KEY, JSON.stringify(next)); } catch { setState('no room left in this browser for more saved components', 'error'); return; }
-  mine = next; openCats.add(MINE); store.set('oc-cats-open', [...openCats]);
+  mine = next; activeCat = MINE; store.set('oc-cat', activeCat);
   window.dispatchEvent(new CustomEvent('oc:show-view', { detail: 'library' }));
   renderLibrary(); $('library').scrollTo({ top: 0, behavior: 'smooth' });
   setState(`saved to my components: ${it.name}`, 'ok');
@@ -913,17 +948,24 @@ function renderLibrary(){
   const query = $('catalogSearch').value.trim().toLocaleLowerCase();
   const indexed = presets.map((p, i) => ({ ...p, index: i })).filter(p => !p.hidden);
   const known = new Set(CATEGORIES.map(c => c.id));
-  const cats = [...CATEGORIES, ...[...new Set(indexed.map(p => p.category))].filter(c => !known.has(c)).map(id => ({ id }))];
-  const html = cats.map(c => {
-    const list = indexed.filter(p => p.category === c.id && (p.name + ' ' + p.category).toLocaleLowerCase().includes(query));
-    if (!list.length) return '';
-    const open = query ? true : openCats.has(c.id);
-    return `<section class="cat${open ? ' open' : ''}"><button class="cat-head" data-cat="${escapeHTML(c.id)}" aria-expanded="${open}">${catChevron}${catIcon(c)}<span class="cat-name">${escapeHTML(c.id)}</span><span class="cat-count">${list.length}</span></button>${open ? `<div class="cat-body">${list.map(card).join('')}</div>` : ''}</section>`;
-  }).join('');
-  const mineList = mine.filter(m => m.name.toLocaleLowerCase().includes(query));
-  const mineOpen = query ? true : openCats.has(MINE);
-  const mineHtml = mineList.length ? `<section class="cat cat-mine${mineOpen ? ' open' : ''}"><button class="cat-head" data-cat="${MINE}" aria-expanded="${mineOpen}">${catChevron}${catIcon({ icon: MINE_ICON })}<span class="cat-name">${MINE}</span><span class="cat-count">${mineList.length}</span></button>${mineOpen ? `<div class="cat-body">${mineList.map(mineCard).join('')}</div>` : ''}</section>` : '';
-  $('library').innerHTML = (mineHtml + html) || '<div class="catalog-empty">nothing found</div>';
+  const cats = [...CATEGORIES, ...[...new Set(indexed.map(p => p.category))].filter(c => !known.has(c)).map(id => ({ id }))].filter(c => indexed.some(p => p.category === c.id));
+  if (activeCat !== MINE && !cats.some(c => c.id === activeCat)) activeCat = (cats.find(c => /landing/i.test(c.id)) || cats[0])?.id;
+  if (activeCat === MINE && !mine.length) activeCat = cats[0]?.id;
+  let body;
+  if (query) {
+    const found = indexed.filter(p => (p.name + ' ' + p.category).toLocaleLowerCase().includes(query));
+    const mineFound = mine.filter(m => m.name.toLocaleLowerCase().includes(query));
+    body = (mineFound.length || found.length)
+      ? `<div class="lib-note">${found.length + mineFound.length} ${t('found')}${found.length > SEARCH_MAX ? ' · ' + t('showing the first') + ' ' + SEARCH_MAX : ''}</div><div class="cat-body">${mineFound.map(mineCard).join('')}${found.slice(0, SEARCH_MAX).map(card).join('')}</div>`
+      : '<div class="catalog-empty">nothing found</div>';
+  } else {
+    const list = activeCat === MINE ? null : indexed.filter(p => p.category === activeCat);
+    body = `<div class="cat-body">${activeCat === MINE ? mine.map(mineCard).join('') : list.map(card).join('')}</div>`;
+  }
+  // the chips: My components first when there are any, then every category with its count
+  const chip = (id, n, icon) => `<button type="button" class="cat-chip${!query && id === activeCat ? ' on' : ''}" data-cat="${escapeHTML(id)}" aria-pressed="${!query && id === activeCat}">${catIcon({ icon })}<span>${escapeHTML(t(id))}</span><em>${n}</em></button>`;
+  const chips = (mine.length ? chip(MINE, mine.length, MINE_ICON) : '') + cats.map(c => chip(c.id, indexed.filter(p => p.category === c.id).length, c.icon)).join('');
+  $('library').innerHTML = `<div class="cat-chips${query ? ' dim' : ''}" role="toolbar" aria-label="Categories">${chips}</div>${body}`;
   document.querySelectorAll('[data-preset]').forEach(f => { const p = presets[+f.dataset.preset]; f.onload = () => requestAnimationFrame(() => { holdPreview(f); fitPreview(f); }); f.srcdoc = previewDoc(p.code, p.full); });
   document.querySelectorAll('[data-mine]').forEach(f => { const m = mine.find(x => x.id === f.dataset.mine); if (!m) return; f.onload = () => requestAnimationFrame(() => { holdPreview(f); fitPreview(f); }); f.srcdoc = previewDoc(m.code, m.full); });
   scaleWidePreviews();
@@ -953,10 +995,11 @@ renderLibrary();
 $('library').onclick = e => {
   const h = e.target.closest('[data-cat]');
   if (h) {
-    if ($('catalogSearch').value.trim()) return;
-    const id = h.dataset.cat; openCats.has(id) ? openCats.delete(id) : openCats.add(id);
-    store.set('oc-cats-open', [...openCats]); renderLibrary();
-    if (openCats.has(id)) $('library').querySelector(`[data-cat="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // a chip: show that category (and leave the search, if one was typed)
+    activeCat = h.dataset.cat; store.set('oc-cat', activeCat);
+    if ($('catalogSearch').value) $('catalogSearch').value = '';
+    renderLibrary();
+    $('library').querySelector('.cat-body')?.scrollIntoView({ block: 'start' });
     return;
   }
   const d = e.target.closest('[data-del-mine]'); if (d) { e.stopPropagation(); removeMine(d.dataset.delMine); return; }
@@ -1217,11 +1260,12 @@ function openDevicePreview(){
   if (!m) { m = document.createElement('div'); m.className = 'modal hidden'; m.id = 'previewModal'; document.body.append(m); m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.add('hidden'); }; }
   const stack = isStack();
   m.innerHTML = `<div class="modal-card preview-card"><div class="modal-head"><h2>preview · ${stack ? 'responsive' : 'fixed width'}</h2><button class="btn icon" data-close>×</button></div>
-    ${stack ? '<p class="preview-note">Blocks reflow to fit each screen. Links open in a new tab; hover and toggles work.</p>'
+    ${stack ? `<div class="preview-note phone-fix"><span>Blocks reflow to fit each screen. Links open in a new tab; hover and toggles work.</span><button class="btn mini" data-phone-fix title="Check every block at 390px and let the AI fix the ones that break">${t('Fix for phones')}</button></div>`
       : `<div class="preview-banner"><span><b>This page has a fixed ${page.w}px layout</b>, so phones and tablets just shrink it — text gets tiny. Make it responsive: blocks will stack top to bottom and adapt to any screen.</span><button class="btn primary" data-make-stack>make responsive</button></div>`}
     <div class="devices">${devices.map(d => `<figure class="device"><div class="device-screen"><iframe sandbox="allow-popups allow-popups-to-escape-sandbox${hasApps() ? ' allow-scripts' : ''}" title="${d.name}"></iframe></div><figcaption>${d.name} · ${d.w}px</figcaption></figure>`).join('')}</div></div>`;
   m.classList.remove('hidden');
   m.querySelector('[data-make-stack]')?.addEventListener('click', () => { setLayoutMode('stack'); requestAnimationFrame(() => requestAnimationFrame(openDevicePreview)); });
+  m.querySelector('[data-phone-fix]')?.addEventListener('click', () => { m.classList.add('hidden'); fixForPhones(); });
   // dark scrollbars, links open in a new tab, scripts stay off
   const apps = hasApps();
   const head = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com;${apps ? " script-src 'unsafe-inline' 'unsafe-eval';" : ''} img-src data: blob:; font-src data: https://fonts.gstatic.com"><base target="_blank"><style>:root{color-scheme:dark}html{scrollbar-width:thin;scrollbar-color:#3a302d transparent}</style>`;
@@ -1234,6 +1278,52 @@ function openDevicePreview(){
   });
 }
 $('devicePreview').onclick = openDevicePreview;
+
+/* ── Fix for phones: every block is laid out at 390px; the ones that scroll sideways or have tiny text go to the AI ── */
+const PHONE_W = 390;
+function phoneProblems(item){
+  return new Promise(resolve => {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-same-origin'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = `position:fixed;left:-10000px;top:0;width:${PHONE_W}px;height:800px;visibility:hidden;pointer-events:none`;
+    const done = v => { clearTimeout(timer); f.remove(); resolve(v); };
+    const timer = setTimeout(() => done(null), 4000);
+    f.onload = () => requestAnimationFrame(() => {
+      try {
+        const d = f.contentDocument, wide = d.documentElement.scrollWidth > PHONE_W + 4;
+        let tiny = 0;
+        for (const el of d.body.querySelectorAll('*')) {
+          if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+          if (parseFloat(getComputedStyle(el).fontSize) < 11) tiny++;
+        }
+        done(wide || tiny > 2 ? { wide, tiny } : false);
+      } catch { done(null); }
+    });
+    // the same document as on the canvas, only as wide as a phone
+    f.srcdoc = nodeDoc(item).replace(`width:${page.w}px;padding:0`, `width:${PHONE_W}px;padding:0`).replace(`max-width:${page.w - 2 * PAD}px`, `max-width:${PHONE_W - 2 * PAD}px`);
+    document.body.append(f);
+  });
+}
+async function fixForPhones(){
+  const list = items.filter(x => !x.app);
+  if (!list.length) return setState('nothing to check yet', 'warn');
+  setState(`checking ${list.length} block${list.length > 1 ? 's' : ''} at ${PHONE_W}px…`, 'busy');
+  const bad = [];
+  for (const it of list) if (await phoneProblems(it)) bad.push(it);
+  if (!bad.length) return setState(t('Every block fits a phone screen ✓'), 'ok');
+  setState(`${bad.length} of ${list.length} block${list.length > 1 ? 's' : ''} break on phones · fixing…`, 'busy');
+  // one block after another, each as its own AI edit (undo and history work per block); the stop button ends the run
+  let stopped = false; const stop = () => { stopped = true; };
+  addEventListener('oc:stop', stop);
+  try {
+    for (const it of bad) {
+      if (stopped) break;
+      if (!items.some(x => x.id === it.id)) continue;
+      await runAI(`${t('Fix for phones')}: ${it.name || t('block')}`, { targetId: it.id, extra: '\n\nCommand /mobile: ' + SLASH_PROMPTS.mobile });
+    }
+  } finally { removeEventListener('oc:stop', stop); }
+}
 // ▶ play: let the mouse reach the elements so CSS interactions work; editing/dragging pauses meanwhile
 let playing = false;
 function setPlaying(on){
@@ -1283,7 +1373,7 @@ function toast(text, kind = 'ok'){
   const hide = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
   el.querySelector('button').onclick = hide;
   toastBox.append(el);
-  while (toastBox.children.length > 3) toastBox.firstElementChild.remove();
+  while (toastBox.children.length > 2) toastBox.firstElementChild.remove(); // two at most: the newest replaces the oldest
   setTimeout(hide, kind === 'error' ? 7000 : 3600);
 }
 function setState(text, kind = ''){
@@ -2161,7 +2251,7 @@ async function runAI(request, custom = {}){
   if (!p) { $('chatStatus').textContent = 'Pick a model from the list below the input.'; return; }
   // the free AI works signed out too (a few tries a day); the server says when it's time to sign in
   if (!usable(m.pid)) { $('chatStatus').textContent = `Add a ${p.name} key to use this model.`; openSettings(); return; }
-  track('ai_send'); tokensTurn(); window.dispatchEvent(new CustomEvent('oc:ai-start'));
+  track('ai_send'); tokensTurn(); window.dispatchEvent(new CustomEvent('oc:ai-start', { detail: { request } }));
   // the composer's stop button (oc:stop) cancels every request of this turn, the swarm agents included
   const cancel = new AbortController(); aiCancel.signal = cancel.signal;
   const onStop = () => cancel.abort(); window.addEventListener('oc:stop', onStop);
@@ -2605,7 +2695,14 @@ $('messages').addEventListener('click', e => { const b = e.target.closest('.welc
 $('canvasEmpty').addEventListener('click', e => { const b = e.target.closest('[data-empty]'); if (!b) return; if (b.dataset.empty === 'welcome') openWelcome('wl-templates');
   else if (b.dataset.empty === 'screenshot') pickScreenshot();
   else if (b.dataset.empty === 'library') { window.dispatchEvent(new CustomEvent('oc:show-view', { detail: 'library' })); const s = $('catalogSearch'); s.focus(); $('sidePanel').animate([{ boxShadow: 'inset 0 0 0 1px var(--accent)' }, { boxShadow: 'inset 0 0 0 1px transparent' }], { duration: 1200 }); }
-  else { window.dispatchEvent(new CustomEvent('oc:open-chat')); prefillPrompt(t(b.dataset.empty)); } });
+  else emptyBuild(t(b.dataset.empty)); });
+// the empty canvas: describe a page and it gets built right away (the same request as from the chat)
+function emptyBuild(text){
+  text = String(text || '').trim(); if (!text) return;
+  window.dispatchEvent(new CustomEvent('oc:open-chat'));
+  $('prompt').value = text; $('send').click();
+}
+$('emptyPrompt')?.addEventListener('submit', e => { e.preventDefault(); const i = $('emptyIdea'); const v = i.value; i.value = ''; emptyBuild(v); });
 
 render();
 renderChat();

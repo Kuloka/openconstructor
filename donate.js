@@ -62,7 +62,7 @@ const btn = document.createElement('button');
 btn.className = 'btn donate-btn'; btn.title = 'Support the project';
 btn.textContent = 'support';
 btn.onclick = openDonate;
-document.querySelector('.tb-right').prepend(btn);
+document.querySelector('.tb-menu').append(btn); // in the title bar's More menu
 
 // One gentle note in the chat after the 10th successful generation — shown once
 window.addEventListener('oc:generated', () => {

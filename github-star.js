@@ -31,7 +31,8 @@ export function starButton(extra = ''){
   a.addEventListener('click', () => set(ASKED, '1'));
   return a;
 }
-document.querySelector('.tb-right')?.prepend(starButton('in-editor'));
+// in the editor it sits in the title bar's More menu, not in the bar itself
+document.querySelector('.tb-menu')?.append(starButton('in-editor in-menu'));
 // the start screen (React) renders its own .gh-star; fill its count when it appears
 new MutationObserver(() => { if (count != null && document.querySelector('.gh-count[hidden]')) paint(); }).observe(document.body, { childList: true, subtree: true });
 loadCount();

@@ -58,6 +58,26 @@
    ```
 Дальше пользователь в «опубликовать → 🌐 домен» вводит свой домен и добавляет у регистратора CNAME на `domains.openconstructor.pw`.
 
+## Заявки из форм в Telegram
+
+Автор один раз подключает чат («опубликовать» → под списком страниц → Telegram → connect), дальше каждая заявка
+с его страниц приходит и туда (письма на почту остаются). Код: `server/telegram.js`. Один раз:
+
+1. Telegram → @BotFather → `/newbot` → имя и username бота (например `openconstructor_forms_bot`). Скопировать токен.
+2. Supabase → SQL editor → выполнить `supabase/telegram.sql`.
+3. В `wrangler.jsonc` → `vars` добавить `"TELEGRAM_BOT": "username_бота_без_@"`.
+4. В папке проекта (секрет вебхука — любая длинная случайная строка из букв и цифр):
+   ```
+   npx.cmd wrangler secret put TELEGRAM_BOT_TOKEN
+   npx.cmd wrangler secret put TELEGRAM_WEBHOOK_SECRET
+   npm.cmd run deploy
+   ```
+5. Сказать Telegram, куда слать сообщения боту (подставить токен и тот же секрет):
+   ```
+   curl.exe "https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=https://openconstructor.pw/api/telegram/webhook&secret_token=<СЕКРЕТ>&allowed_updates=[\"message\"]"
+   ```
+   Ответ `"ok":true` — готово.
+
 ## Аналитика посещений (без cookies)
 
 Cloudflare → **Analytics & Logs → Web Analytics → Add a site** → `openconstructor.pw` → вариант **automatic setup** (скрипт встраивается сам, код менять не нужно). Посещения, страницы, страны и устройства появятся в панели через несколько минут. Политика конфиденциальности это уже упоминает.

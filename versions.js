@@ -214,6 +214,31 @@ export async function restoreVersion(id, project = studio.name()){
   studio.status(`restored version from ${when(v.t)} · Ctrl+Z to undo`, 'ok');
   return v;
 }
+// Every AI turn: a version right before it, and under the answer a one-click way back to it.
+// "Undo this change" restores that version (restoreVersion snapshots the current state first, so it is reversible too).
+let aiTurn = null;
+window.addEventListener('oc:ai-start', e => {
+  const cap = capture(), before = hash(cap.json), request = String(e.detail?.request || '').trim();
+  if (!cap.count) { aiTurn = null; return; } // an empty page has nothing to go back to
+  const label = 'before AI: ' + (request.length > 56 ? request.slice(0, 55) + '…' : request);
+  const project = cap.project;
+  aiTurn = { before, project, id: snapshot({ label }).then(async rec => rec?.id || (await listVersions(project)).find(v => v.hash === before)?.id || null) };
+});
+window.addEventListener('oc:ai-idle', async () => {
+  const turn = aiTurn; aiTurn = null;
+  if (!turn || studio.name() !== turn.project || hash(capture().json) === turn.before) return;
+  const id = await turn.id.catch(() => null);
+  const msg = [...document.querySelectorAll('#messages .message.assistant')].pop();
+  if (!id || !msg || msg.querySelector('.msg-undo')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'msg-undo'; b.textContent = '↺ ' + t('Undo this change');
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await restoreVersion(id, turn.project); b.textContent = t('Restored · Ctrl+Z brings the change back'); }
+    catch { b.disabled = false; studio.status(t('That version is no longer in history'), 'warn'); }
+  };
+  msg.append(b);
+});
 /** Delete a version. */
 export async function deleteVersion(id, project = studio.name()){
   await serial(async () => { await run('del', project, [id]); await listVersions(project); });

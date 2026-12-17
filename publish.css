@@ -80,3 +80,20 @@
 .pub-share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
 .pub-share > span { margin-right: 4px; color: var(--muted); font-size: 12px; }
 .pub-share .btn { text-decoration: none; }
+.pub-tg { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.pub-tg b { color: var(--text); font-weight: 600; }
+.pub-tg.hidden { display: none; }
+/* search & social card */
+.pub-seo { margin: 10px 0 0; border: 1px solid var(--border); border-radius: 8px; }
+.pub-seo > summary { display: flex; gap: 6px; padding: 9px 12px; color: var(--text-2); font-size: 12px; cursor: pointer; list-style: none; }
+.pub-seo > summary::-webkit-details-marker { display: none; }
+.pub-seo > summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+.pub-seo[open] > summary::before { transform: rotate(90deg); }
+.pub-seo-sum { overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.pub-seo > .field, .pub-seo-note, .pub-seo-card { margin: 0 12px 10px; }
+.pub-seo textarea { min-height: 0; height: 56px; resize: vertical; font: 13px/1.45 var(--sans, system-ui, sans-serif); }
+.pub-seo-card { display: grid; gap: 3px; padding: 10px 12px; border-radius: 6px; background: var(--panel-2, #ffffff08); }
+.pub-seo-card small { color: var(--muted); font-size: 11px; }
+.pub-seo-card b { overflow: hidden; color: #8ab4f8; font-size: 15px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.pub-seo-card p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--text-2); font-size: 12.5px; line-height: 1.45; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pub-seo-note { display: block; color: var(--muted); font-size: 11.5px; }

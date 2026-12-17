@@ -212,9 +212,9 @@ scenario('game UI: "a shop for Roblox UI" builds an in-game panel with a free ha
   assert.ok(!it.full, 'a panel, not a full-width page');
 });
 
-scenario('GitHub star: a button in the top bar, one quiet ask after a few good generations, never over another notice', async (ed, o) => {
+scenario('GitHub star: in the top bar\'s More menu, one quiet ask after a few good generations, never over another notice', async (ed, o) => {
   o.reply = () => block('Card', '<div style="padding:20px;background:#111;color:#fff">Hi</div>');
-  assert.match(await ed.ev(`document.querySelector('.tb-right .gh-star')?.href || ''`), /github\.com\/Kuloka\/openconstructor/);
+  assert.match(await ed.ev(`document.querySelector('.tb-menu .gh-star')?.href || ''`), /github\.com\/Kuloka\/openconstructor/);
   for (let i = 0; i < 4; i++) {
     await ed.ask('card ' + i); await ed.idle(); await sleep(400);
     assert.ok(!(await ed.ev(`!!document.querySelector('.star-ask') && !!document.querySelector('.local-nudge')`)), 'never two notices at once');

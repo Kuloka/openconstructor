@@ -65,6 +65,13 @@ modal.innerHTML = `<div class="modal-card pub-card" role="dialog" aria-labelledb
     </label>
     <div class="pub-hint" id="pubHint"></div>
     <label class="pub-listed"><input type="checkbox" id="pubListed"> <span><b>Show in the community gallery</b> — let others discover it at <a href="/gallery" target="_blank">openconstructor.pw/gallery</a></span></label>
+    <details class="pub-seo" id="pubSeo">
+      <summary><span>search &amp; social card</span><span class="pub-seo-sum" id="pubSeoSum"></span></summary>
+      <div class="pub-seo-card" aria-hidden="true"><small id="pubSeoUrl"></small><b id="pubSeoT"></b><p id="pubSeoD"></p></div>
+      <label class="field">Title <input id="pubSeoTitle" maxlength="70" spellcheck="true"></label>
+      <label class="field">Description <textarea id="pubSeoDesc" maxlength="170" rows="2" spellcheck="true"></textarea></label>
+      <span class="pub-seo-note">What Google and link previews in chats show. Written from your page; change it if you like.</span>
+    </details>
     <label class="pub-listed pub-challenge hidden" id="pubChWrap"><input type="checkbox" id="pubChallenge"> <span><b>Enter the weekly challenge</b> — <span id="pubChTheme"></span>. People vote in the <a href="/gallery#challenge" target="_blank">gallery</a>.</span></label>
     <div class="modal-actions"><button class="btn primary" type="submit" id="pubGo">publish</button></div>
   </form>
@@ -86,6 +93,7 @@ modal.innerHTML = `<div class="modal-card pub-card" role="dialog" aria-labelledb
   </div>
   <div class="pub-list-head"><span>your published pages</span><span class="pub-count" id="pubCount"></span></div>
   <ul class="pub-list" id="pubList"><li class="pub-empty">loading…</li></ul>
+  <div class="pub-tg hidden" id="pubTg"></div>
   <div class="pub-subs hidden" id="pubSubs"></div>
 </div>`;
 document.body.append(modal);
@@ -142,12 +150,65 @@ let timer = 0;
 slugInput.addEventListener('input', () => {
   const clean = slugInput.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-');
   if (clean !== slugInput.value) slugInput.value = clean;
+  seoPaint();
   clearTimeout(timer); timer = setTimeout(check, 300);
 });
 hint.addEventListener('click', e => {
   const s = e.target.closest('.pub-suggest')?.dataset.slug;
   if (s) { slugInput.value = s; check(); slugInput.focus(); }
 });
+
+// ── search & social card: a title and a description in the page's <head> (the worker adds the picture) ──
+const SEO_KEY = 'oc-seo:';
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+const clip = (s, n) => s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…';
+// from the page itself: its <title> or first heading, and the first real sentence of text
+export function seoFromPage(html, fallbackName = ''){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style, nav, header nav, footer, form, button, [aria-hidden="true"]').forEach(n => n.remove());
+  const own = clean(doc.querySelector('title')?.textContent), h1 = clean(doc.querySelector('h1')?.textContent);
+  const brand = clean(doc.querySelector('header a, nav a, [class*="logo"], [class*="brand"]')?.textContent);
+  let title = h1 || own || fallbackName;
+  if (brand && h1 && brand.length < 30 && !h1.toLowerCase().includes(brand.toLowerCase())) title = `${h1} · ${brand}`;
+  const metaD = clean(doc.querySelector('meta[name="description"]')?.getAttribute('content'));
+  const para = [...doc.querySelectorAll('p, h2 + p, li')].map(n => clean(n.textContent)).find(t => t.length >= 40 && /[a-zа-яё]{3}/i.test(t));
+  return { title: clip(title, 65), desc: clip(metaD || para || '', 160) };
+}
+export function withSeo(html, { title, desc }){
+  const at = (re, tag) => re.test(html) ? html.replace(re, tag) : html.replace(/<head\b[^>]*>/i, m => `${m}\n${tag}`);
+  const q = s => esc(s);
+  if (title) html = at(/<title\b[^>]*>[\s\S]*?<\/title>/i, `<title>${q(title)}</title>`);
+  // drop what the page already says, then one consistent set
+  html = html.replace(/<meta[^>]+(?:name|property)\s*=\s*["']?(?:description|og:title|og:description|twitter:title|twitter:description)["'][^>]*>\s*/gi, '');
+  const tags = [
+    desc && `<meta name="description" content="${q(desc)}">`,
+    title && `<meta property="og:title" content="${q(title)}">`,
+    desc && `<meta property="og:description" content="${q(desc)}">`,
+    title && `<meta name="twitter:title" content="${q(title)}">`,
+    desc && `<meta name="twitter:description" content="${q(desc)}">`,
+  ].filter(Boolean).join('\n');
+  return tags ? html.replace(/<head\b[^>]*>/i, m => `${m}\n${tags}`) : html;
+}
+function seoFill(){
+  let html = ''; try { html = studio.html(); } catch {}
+  const auto = html ? seoFromPage(html, studio.name()) : { title: studio.name(), desc: '' };
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(SEO_KEY + studio.name()) || 'null'); } catch {}
+  $('#pubSeoTitle').value = saved?.title || auto.title;
+  $('#pubSeoDesc').value = saved?.desc ?? auto.desc;
+  seoPaint();
+}
+function seoPaint(){
+  const title = clean($('#pubSeoTitle').value), desc = clean($('#pubSeoDesc').value);
+  $('#pubSeoUrl').textContent = 'openconstructor.pw › p › ' + (slugInput.value || '…');
+  $('#pubSeoT').textContent = title || studio.name();
+  $('#pubSeoD').textContent = desc || 'No description yet: a sentence about the page helps people click.';
+  $('#pubSeoSum').textContent = title ? '· ' + clip(title, 40) : '';
+}
+const seoNow = () => ({ title: clean($('#pubSeoTitle').value), desc: clean($('#pubSeoDesc').value) });
+['#pubSeoTitle', '#pubSeoDesc'].forEach(id => $(id).addEventListener('input', () => {
+  seoPaint();
+  try { localStorage.setItem(SEO_KEY + studio.name(), JSON.stringify(seoNow())); } catch {}
+}));
 
 function titleOf(html){
   const t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim();
@@ -168,6 +229,7 @@ $('#pubForm').addEventListener('submit', async e => {
   if (!html || !studio.items().length) { setHint('the page is empty — add some blocks first.', 'err'); return; }
   if (html.length > MAX_HTML) { setHint(`the page is too large to publish (${Math.round(html.length / 1000)} KB, max 1000 KB). Large inline images are the usual cause.`, 'err'); return; }
 
+  html = withSeo(html, seoNow());
   const row = { title: titleOf(html), html, listed: $('#pubListed').checked };
   // The editable project, so others can remix it (see remix.js / supabase/remix.sql)
   const extra = {};
@@ -274,7 +336,33 @@ async function loadList(){
     <button class="btn pub-use" type="button" data-use="${esc(p.slug)}" title="Publish this project to this link">use</button>
     <button class="btn pub-del" type="button" data-del="${esc(p.slug)}">delete</button>
   </li>`).join('') + (canManage ? '' : `<li class="pub-empty">Views, form messages and turning pages off need one more database step: run supabase/manage.sql.</li>`);
+  loadTelegram();
 }
+// ── form messages in Telegram (server/telegram.js): one chat per account, for all pages ──
+async function tgCall(method = 'GET', path = '/api/telegram'){
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token; if (!token) return null;
+  const r = await fetch(path, { method, headers: { Authorization: `Bearer ${token}` } });
+  return r.ok ? r.json() : null;
+}
+async function loadTelegram(){
+  const box = $('#pubTg');
+  const st = me && pages.length ? await tgCall().catch(() => null) : null;
+  box.classList.toggle('hidden', !st?.ready);
+  if (!st?.ready) return;
+  box.innerHTML = st.linked
+    ? `<span><b>Telegram</b> · form messages come to your Telegram chat</span><button type="button" class="btn mini" data-tg="off">turn off</button>`
+    : `<span><b>Telegram</b> · get form messages in a chat, not only by e-mail</span><button type="button" class="btn mini" data-tg="on">connect</button>`;
+}
+$('#pubTg').addEventListener('click', async e => {
+  const act = e.target.closest('[data-tg]')?.dataset.tg; if (!act) return;
+  if (act === 'off') { await tgCall('DELETE'); studio.status('Telegram turned off', 'ok'); return loadTelegram(); }
+  const tab = window.open('', '_blank'); // opened now, while the click still counts, then pointed at the bot
+  const r = await tgCall('POST', '/api/telegram/start').catch(() => null);
+  if (!r?.url) { tab?.close(); studio.status('couldn\'t start the Telegram link — try again', 'error'); return; }
+  if (tab) { tab.opener = null; tab.location = r.url; } else location.href = r.url;
+  e.target.closest('[data-tg]').textContent = 'press Start in Telegram, then reopen this window';
+});
 async function setFlag(slug, field, value){
   const { error } = await supabase.from('pages').update({ [field]: value }).eq('slug', slug).eq('owner', me.id);
   if (error) { studio.status(`couldn't change the page: ${error.message}`, 'error'); return; }
@@ -427,6 +515,7 @@ export async function openPublish(){
     if ($('#pubChallenge').checked) $('#pubListed').checked = true;
     $('#pubChWrap').classList.remove('hidden');
   });
+  seoFill();
   modal.classList.remove('hidden');
   setTimeout(() => slugInput.focus(), 50);
   check();

@@ -44,3 +44,8 @@
   .vh-body { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 38%) minmax(0, 1fr); }
   .vh-save { flex-wrap: wrap; }
 }
+
+/* "Undo this change" under an AI answer (versions.js) */
+.msg-undo { display: inline-flex; align-items: center; margin-top: 8px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.msg-undo:hover:not(:disabled) { color: var(--text); border-color: var(--border-2); }
+.msg-undo:disabled { cursor: default; opacity: .8; }
