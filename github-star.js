@@ -33,6 +33,13 @@ export function starButton(extra = ''){
 }
 // in the editor it sits in the title bar's More menu, not in the bar itself
 document.querySelector('.tb-menu')?.append(starButton('in-editor in-menu'));
+// openconstructor Pro: visible before signing in too (the account menu has it only after)
+{
+  const pro = document.createElement('button');
+  pro.type = 'button'; pro.className = 'tb-pro'; pro.textContent = 'openconstructor Pro';
+  pro.onclick = () => import('./pro.js').then(m => m.openPro());
+  document.querySelector('.tb-menu')?.prepend(pro);
+}
 // the start screen (React) renders its own .gh-star; fill its count when it appears
 new MutationObserver(() => { if (count != null && document.querySelector('.gh-count[hidden]')) paint(); }).observe(document.body, { childList: true, subtree: true });
 loadCount();

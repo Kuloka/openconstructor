@@ -21,7 +21,10 @@
   // Public values (the anon key is safe to expose; access is governed by RLS)
   "vars": {
     "SUPABASE_URL": "https://cxzdfjccdggeudsjxjbp.supabase.co",
-    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4emRmamNjZGdnZXVkc2p4amJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5ODY5MDcsImV4cCI6MjEwOTU2MjkwN30.5hP7ZGisLhXKGrxc2598Jhn9BuKsaraRMYNcmx9ldRY"
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4emRmamNjZGdnZXVkc2p4amJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5ODY5MDcsImV4cCI6MjEwOTU2MjkwN30.5hP7ZGisLhXKGrxc2598Jhn9BuKsaraRMYNcmx9ldRY",
+    // Patreon: public values (the client secret and webhook secret are wrangler secrets)
+    "PATREON_CLIENT_ID": "WTpZArlQrtuMa6_tN8Zqpz4VHK78s91ihvJu5bneuC8VRw57YmjT8MzjL4EsxZuz",
+    "PATREON_URL": "https://www.patreon.com/cw/kuloka"
   },
   "routes": [
     { "pattern": "openconstructor.pw", "custom_domain": true },

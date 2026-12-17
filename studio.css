@@ -1368,3 +1368,4 @@ body.chat-float .canvas-empty .empty-cards { margin-top: 18px; }
 @container (max-width: 900px) { .canvas-toolbar { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 4px; padding-top: 6px; padding-bottom: 6px; overflow: visible; } .canvas-toolbar .lbl { display: none; } }
 html body .tb-menu .gh-star.in-menu > span:not(.gh-count) { display: inline; } /* in the More menu there is room for "Star" */
 .tb-menu .gh-star.in-menu .gh-count { margin-left: auto; color: var(--subtle); }
+.tb-menu .tb-pro { color: var(--accent-text); }
