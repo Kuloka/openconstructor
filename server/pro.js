@@ -8,7 +8,7 @@
 //
 // Settings (wrangler vars / secrets), all optional until Pro opens:
 //   SPONSORS_URL           https://github.com/sponsors/<login>            (var)
-//   PRO_MIN_USD            smallest monthly tier that counts, default 5   (var)
+//   PRO_MIN_USD            smallest monthly GitHub Sponsors tier that counts, default 9 (var)
 //   SPONSORS_WEBHOOK_SECRET                                               (secret)
 //   MODEL_BASE_URL, MODEL, MODEL_API_KEY       kyvon-1 (RunPod Serverless, OpenAI-compatible)
 //   FALLBACK_BASE_URL, FALLBACK_MODEL, FALLBACK_API_KEY   backup (OpenRouter)
@@ -38,7 +38,7 @@ export async function isPro(env, uid){
   const hit = proCache.get(uid);
   if (hit && hit.at > Date.now() - 60e3) return hit.pro;
   let pro = false;
-  try { pro = (await rpc(env, 'is_pro', { uid, min_usd: usd(env, 'PRO_MIN_USD', 5) })) === true; }
+  try { pro = (await rpc(env, 'is_pro', { uid, min_usd: usd(env, 'PRO_MIN_USD', 9) })) === true; }
   catch (e) { console.error('pro: lookup failed', e.message); }   // pro.sql not run yet: nobody is Pro
   proCache.set(uid, { pro, at: Date.now() });
   if (proCache.size > 5000) proCache.clear();

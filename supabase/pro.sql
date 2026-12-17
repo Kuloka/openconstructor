@@ -5,7 +5,7 @@
 --   1. They join the Pro tier on Patreon and press "connect Patreon" in the Pro window.
 --   2. The worker (/api/patreon/callback, /api/patreon/webhook) keeps public.patrons up to date.
 -- Through GitHub Sponsors (if it is ever approved):
---   1. They sponsor github.com/sponsors/<you> on a tier of at least PRO_MIN_USD (worker var, default 5).
+--   1. They sponsor github.com/sponsors/<you> on a tier of at least PRO_MIN_USD (worker var, default 9).
 --   2. GitHub calls the worker (/api/sponsors/webhook), which writes a row in public.sponsors.
 --   3. Their openconstructor account has GitHub linked (signed in with GitHub, or "link GitHub" in the Pro window).
 --   is_pro() matches the two through auth.identities. Nothing to copy by hand.
@@ -40,7 +40,7 @@ create table if not exists public.pro_grants (
 alter table public.pro_grants enable row level security;
 
 -- Is this account Pro right now? min_usd = the smallest monthly tier that counts.
-create or replace function public.is_pro(uid uuid, min_usd integer default 5)
+create or replace function public.is_pro(uid uuid, min_usd integer default 9)
 returns boolean language sql stable security definer set search_path = '' as $$
   select uid is not null and (
     exists (select 1 from public.pro_grants g where g.user_id = uid and (g.until is null or g.until > now()))

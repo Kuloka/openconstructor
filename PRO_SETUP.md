@@ -1,6 +1,6 @@
 # openconstructor Pro: switching it on
 
-Pro is $5/month through Patreon (GitHub Sponsors also works, if it is ever approved). It gives: kyvon-1 for every generation (with a daily allowance shown in %),
+Pro is $9.99/month through Patreon (GitHub Sponsors also works, if it is ever approved). It gives: kyvon-1 for every generation (with a daily allowance shown in %),
 page analytics, export to a GitHub repository, and published pages without the badge. Everything free stays free.
 Code: `server/pro.js` + `server/patreon.js` (worker), `pro.js` + `pro.css` (editor), `supabase/pro.sql` (database).
 
@@ -15,7 +15,7 @@ GitHub Sponsors link a GitHub account to an existing one).
 
 ## 2. Patreon
 
-1. Become a creator at https://www.patreon.com/create, make a **$5/month** tier, publish the page
+1. Become a creator at https://www.patreon.com/create, make a **$9.99/month** tier, publish the page
    (text ready in `promo/patreon-launch.md`). Payouts: Settings → Payouts → Payoneer or bank transfer.
 2. API client: https://www.patreon.com/portal/registration/register-clients → Create Client
    - Redirect URIs: `https://openconstructor.pw/api/patreon/callback`
@@ -39,7 +39,7 @@ Giving Pro by hand (yourself, a gift):
 
 ### GitHub Sponsors (optional, only if the application gets approved)
 
-Tier of $5 + webhook `https://openconstructor.pw/api/sponsors/webhook` (application/json) with a secret,
+Tier of $10 + webhook `https://openconstructor.pw/api/sponsors/webhook` (application/json) with a secret,
 then `npx wrangler secret put SPONSORS_WEBHOOK_SECRET` and `"SPONSORS_URL"` in vars.
 
 ## 3. The Pro model

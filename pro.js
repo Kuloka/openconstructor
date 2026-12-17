@@ -54,16 +54,16 @@ export async function openPro(){
   const steps = !st.signedIn
     ? `<div class="pro-actions"><button class="btn primary" type="button" data-pro="signin">sign in to get Pro</button></div>`
     : st.pro ? '' : viaPatreon ? `<ol class="pro-steps">
-        <li><span>Join the Pro tier on Patreon, $5 a month</span><a class="btn primary" href="${esc(st.patreon || PATREON)}" target="_blank" rel="noopener">join</a></li>
+        <li><span>Join the Pro tier on Patreon, $9.99 a month</span><a class="btn primary" href="${esc(st.patreon || PATREON)}" target="_blank" rel="noopener">join</a></li>
         <li class="${st.patreonLinked ? 'done' : ''}"><span>Connect Patreon to this account</span>${st.patreonLinked ? '<b>connected</b>' : '<button class="btn" type="button" data-pro="patreon">connect Patreon</button>'}</li>
         <li><span>Pro turns on within a minute</span><button class="btn" type="button" data-pro="check">check again</button></li>
       </ol>` : `<ol class="pro-steps">
         <li class="${st.github ? 'done' : ''}"><span>Link your GitHub account</span>${st.github ? `<b>@${esc(st.github)}</b>` : '<button class="btn" type="button" data-pro="link">link GitHub</button>'}</li>
-        <li><span>Sponsor on GitHub, $5 a month</span><a class="btn primary" href="${esc(st.sponsor)}" target="_blank" rel="noopener">sponsor</a></li>
+        <li><span>Sponsor on GitHub, $10 a month</span><a class="btn primary" href="${esc(st.sponsor)}" target="_blank" rel="noopener">sponsor</a></li>
         <li><span>Pro turns on within a minute</span><button class="btn" type="button" data-pro="check">check again</button></li>
       </ol>`;
   m.querySelector('.pro-body').innerHTML = `
-    <p class="pro-state">${st.pro ? '<b>Pro is on.</b> Thank you for keeping openconstructor going.' : `Pro is $5 a month through ${viaPatreon ? 'Patreon' : 'GitHub Sponsors'}. Everything free stays free.`}</p>
+    <p class="pro-state">${st.pro ? '<b>Pro is on.</b> Thank you for keeping openconstructor going.' : `Pro is ${viaPatreon ? '$9.99 a month through Patreon' : '$10 a month through GitHub Sponsors'}. Everything free stays free.`}</p>
     ${usage}
     <ul class="pro-perks">${PERKS.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul>
     ${steps}

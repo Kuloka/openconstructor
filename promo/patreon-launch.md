@@ -27,7 +27,7 @@ Over 5,000 people built with it in its first month. I build it alone, and your m
 - Try it: https://openconstructor.pw
 - Code: https://github.com/Kuloka/openconstructor
 
-## Tier: Pro, $5 a month
+## Tier: Pro, $9.99 a month
 
 **Title:** Pro
 
@@ -52,7 +52,7 @@ Hi! openconstructor started as a small experiment and became a builder that thou
 still open source, and everything free stays free: the editor, the free AI, publishing, forms and custom
 domains.
 
-Today I'm opening **Pro** for $5 a month. Here's what it adds:
+Today I'm opening **Pro** for $9.99 a month. Here's what it adds:
 
 1. **kyvon-1.** A model I trained for one thing: pages that don't look like every other AI page. Pro
    generations go to it first.
