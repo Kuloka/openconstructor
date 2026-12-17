@@ -446,6 +446,25 @@ scenario('keys: search and filter the services, a keyless service lists its free
   assert.equal(await ed.ev(`getComputedStyle(document.querySelector('#providers .prov'), '::before').content`), 'none');
 }, { routes: [{ match: u => u.includes('/api/relay/kilo/models'), handle: () => ({ body: JSON.stringify({ data: [{ id: 'nvidia/nemotron-3.5-super-vl:free', name: 'NVIDIA: Nemotron 3.5 Super (free)' }, { id: 'anthropic/claude-opus-5.5', name: 'Anthropic: Claude Opus 5.5' }] }) }) }] });
 
+scenario('keys: a pasted key is recognized by its prefix, an ambiguous one asks which service', async (ed) => {
+  await ed.ev(`(document.getElementById('settingsButton').click(), 1)`); await sleep(300);
+  const paste = (sel, text) => ed.ev(`(() => { const dt = new DataTransfer(); dt.setData('text/plain', ${JSON.stringify(text)}); document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return 1; })()`);
+  await paste('#keyDropInput', 'GROQ_API_KEY="gsk_abcdefghijklmnopqrstuvwxyz"');
+  await ed.until(`document.querySelector('#providers [data-prov=groq] .prov-st.ok')`, 5000);
+  assert.match(await ed.ev(`document.getElementById('keyDropMsg').textContent`), /Groq/);
+  assert.equal(await ed.ev(`document.querySelector('#providers [data-prov=groq] input').value`), 'gsk_abcdefghijklmnopqrstuvwxyz', 'junk around the key is stripped');
+  // plain sk-: chips, OpenAI first; picking one saves it there. Ctrl+V on the dialog itself works too.
+  await paste('#settings .modal-card', 'sk-0123456789abcdef0123456789abcdef');
+  const chips = await ed.ev(`[...document.querySelectorAll('#keyDropMsg [data-kd]')].map(b => b.dataset.kd)`);
+  assert.equal(chips[0], 'openai'); assert.ok(chips.includes('deepseek'));
+  await ed.ev(`(document.querySelector('#keyDropMsg [data-kd=deepseek]').click(), 1)`);
+  await ed.until(`document.querySelector('#providers [data-prov=deepseek] .prov-st.ok')`, 5000);
+  assert.equal(await ed.ev(`document.querySelector('#providers [data-prov=deepseek] .switch').getAttribute('aria-checked')`), 'true');
+  // something that isn't a known key is not saved anywhere
+  await paste('#keyDropInput', 'zz9-unknown-key-0000000000000');
+  assert.match(await ed.ev(`document.getElementById('keyDropMsg').className`), /err/);
+}, { connect: false, routes: [{ match: u => u.includes('api.deepseek.com') && u.includes('/models'), handle: () => ({ body: JSON.stringify({ data: [{ id: 'deepseek-chat' }] }) }) }] });
+
 scenario('keys: a keyless relay service shows only its free models without a key', async (ed) => {
   await ed.ev(`(document.getElementById('settingsButton').click(), 1)`); await sleep(300);
   await ed.ev(`(document.querySelector('#providers [data-switch=kilo]').click(), 1)`);

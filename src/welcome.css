@@ -73,6 +73,9 @@
 .wl-hero > :nth-child(3) { animation-delay: .08s; } .wl-hero > :nth-child(4) { animation-delay: .16s; } .wl-hero > :nth-child(5) { animation-delay: .24s; } .wl-hero > :nth-child(6) { animation-delay: .3s; } .wl-hero > :nth-child(7) { animation-delay: .36s; } .wl-hero > :nth-child(8) { animation-delay: .42s; }
 @keyframes wl-rise { from { opacity: 0; transform: translateY(12px); } }
 .wl-badge { display: inline-flex; align-items: center; gap: 9px; padding: 6px 14px 6px 11px; border: 1px solid var(--wl-line); border-radius: 99px; background: #ffffff06; color: var(--wl-muted); font-size: 12px; backdrop-filter: blur(8px); }
+.wl-challenge { text-decoration: none; transition: border-color .2s, color .2s; }
+.wl-challenge b { color: var(--wl-text, #f2f2f2); font-weight: 600; }
+.wl-challenge:hover { border-color: var(--wl-accent); color: var(--wl-text, #f2f2f2); }
 .wl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wl-accent-2); }
 @keyframes wl-blink { 50% { opacity: .35; } }
 .wl-title { margin: 26px 0 0; font-weight: 700; letter-spacing: -.045em; line-height: 1.02; font-size: clamp(40px, 5.6vw, 78px); }

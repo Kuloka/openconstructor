@@ -5,6 +5,7 @@ import { supabase, user, openAuth } from './auth.js';
 import { studio } from './studio.js';
 import './publish.css';
 import { track } from './track.js';
+import { getChallenge, startedForChallenge, enterChallenge, timeLeft } from './challenge.js';
 
 const ORIGIN = 'https://openconstructor.pw';
 const MAX_HTML = 1_000_000;
@@ -64,6 +65,7 @@ modal.innerHTML = `<div class="modal-card pub-card" role="dialog" aria-labelledb
     </label>
     <div class="pub-hint" id="pubHint"></div>
     <label class="pub-listed"><input type="checkbox" id="pubListed"> <span><b>Show in the community gallery</b> — let others discover it at <a href="/gallery" target="_blank">openconstructor.pw/gallery</a></span></label>
+    <label class="pub-listed pub-challenge hidden" id="pubChWrap"><input type="checkbox" id="pubChallenge"> <span><b>Enter the weekly challenge</b> — <span id="pubChTheme"></span>. People vote in the <a href="/gallery#challenge" target="_blank">gallery</a>.</span></label>
     <div class="modal-actions"><button class="btn primary" type="submit" id="pubGo">publish</button></div>
   </form>
   <div class="pub-result hidden" id="pubResult">
@@ -198,6 +200,11 @@ $('#pubForm').addEventListener('submit', async e => {
   setHint(updated ? 'updated. changes may take up to a minute to appear.' : 'published.', 'ok');
   studio.status(updated ? `updated ${pageUrl(slug)}` : `published at ${pageUrl(slug)}`, 'ok');
   loadList();
+  if ($('#pubChallenge').checked && row.listed) {
+    supabase.auth.getSession().then(({ data }) => data?.session && enterChallenge(slug, data.session.access_token))
+      .then(r => { if (r) { setHint('published and entered in the weekly challenge.', 'ok'); } })
+      .catch(e => setHint(esc(e.message), 'err'));
+  }
   // link-preview picture + gallery picture, in the background
   supabase.auth.getSession().then(({ data }) => data?.session && import('./page-shot.js').then(m => m.uploadShots(slug, html, data.session.access_token))).catch(() => {});
 });
@@ -256,7 +263,7 @@ async function loadList(){
   list.innerHTML = pages.map(p => `<li class="${p.paused ? 'off' : ''}">
     <div class="pub-item"><a href="${esc(pageUrl(p.slug))}" target="_blank" rel="noopener">/p/${esc(p.slug)}</a><span>${esc(p.title || '')} · ${esc(new Date(p.updated_at).toLocaleDateString())}</span>
       <div class="pub-meta">
-        ${canManage ? `<span title="Views">👁 ${p.views ?? 0}</span>` : ''}
+        ${canManage ? `<button type="button" class="pub-chip" data-stats="${esc(p.slug)}" title="Views by day, country and source (Pro)">👁 ${p.views ?? 0}</button>` : ''}
         ${canManage ? `<button type="button" class="pub-chip" data-subs="${esc(p.slug)}" title="Messages sent through forms on this page">✉ ${counts[p.slug] || 0}</button>` : ''}
         <button type="button" class="pub-chip" data-domain="${esc(p.slug)}" title="Open this page on your own domain">🌐 domain</button>
         <button type="button" class="pub-chip${p.listed ? ' on' : ''}" data-listed="${esc(p.slug)}" title="Who can find it">${p.listed ? 'in gallery' : 'link only'}</button>
@@ -286,6 +293,8 @@ $('#pubList').addEventListener('click', async e => {
   if (pz) { const p = pages.find(x => x.slug === pz); return setFlag(pz, 'paused', !p?.paused); }
   const sb = e.target.closest('[data-subs]')?.dataset.subs;
   if (sb) return showSubs(sb);
+  const st = e.target.closest('[data-stats]')?.dataset.stats;
+  if (st) return import('./pro.js').then(m => m.openStats(st));
   const dm = e.target.closest('[data-domain]')?.dataset.domain;
   if (dm) return showDomains(dm);
   const slug = e.target.closest('[data-del]')?.dataset.del;
@@ -410,9 +419,19 @@ export async function openPublish(){
   slugInput.value = remembered || slugify(studio.name());
   hideResult();
   $('#pubSubs').classList.add('hidden'); $('#pubList').classList.remove('hidden');
+  $('#pubChWrap').classList.add('hidden');
+  getChallenge().then(c => {
+    if (!c) return;
+    $('#pubChTheme').textContent = `"${c.title}", ${timeLeft(c.ends)}`;
+    $('#pubChallenge').checked = startedForChallenge(c.week);
+    if ($('#pubChallenge').checked) $('#pubListed').checked = true;
+    $('#pubChWrap').classList.remove('hidden');
+  });
   modal.classList.remove('hidden');
   setTimeout(() => slugInput.focus(), 50);
   check();
   loadList();
 }
 btn.addEventListener('click', openPublish);
+$('#pubChallenge').addEventListener('change', e => { if (e.target.checked) $('#pubListed').checked = true; });
+$('#pubListed').addEventListener('change', e => { if (!e.target.checked) $('#pubChallenge').checked = false; });

@@ -1338,4 +1338,8 @@ export default {
   "openconstructor is open source — a star on GitHub helps it grow": "openconstructor مفتوح المصدر — نجمة على GitHub تساعده على النمو",
   "Enjoying openconstructor?": "هل يعجبك openconstructor؟",
   "It is free and open source. A star on GitHub helps other people find it.": "إنه مجاني ومفتوح المصدر. نجمة على GitHub تساعد الآخرين على اكتشافه.",
+  "Just want to talk an idea through?": "تريد فقط مناقشة فكرة؟",
+  "Try Kyvon": "جرّب Kyvon",
+  ", a free AI chat from the same maker →": "، دردشة ذكاء اصطناعي مجانية من نفس المطوّر ←",
+  "Kyvon AI chat": "دردشة Kyvon للذكاء الاصطناعي",
 };

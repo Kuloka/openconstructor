@@ -32,3 +32,6 @@ desktop.ini
 *.swp
 scripts/eval/out/
 .env.eval
+
+# Private prompts (uploaded as Worker secrets, never committed)
+.secrets/

@@ -1,0 +1,54 @@
+/* openconstructor Pro: the Pro window, page analytics, GitHub export (pro.js). Grey, one accent. */
+.pro-modal { z-index: 80; }
+.pro-card { width: min(520px, 100%); }
+.pro-card.wide { width: min(720px, 100%); }
+.pro-body { display: flex; flex-direction: column; gap: 14px; }
+.pro-muted { margin: 0; color: var(--muted); font-size: 12px; }
+.pro-state { margin: 0; color: var(--text); line-height: 1.5; }
+
+.pro-perks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border-2); border-radius: 6px; }
+.pro-perks li { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 10px 12px; font-size: 13px; }
+.pro-perks li + li { border-top: 1px solid var(--border-2); }
+.pro-perks b { font-family: var(--mono); font-weight: 500; color: var(--text); }
+.pro-perks span { color: var(--muted); line-height: 1.45; }
+
+.pro-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 8px; }
+.pro-steps li { counter-increment: s; display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 13px; }
+.pro-steps li::before { content: counter(s); flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--border-2); border-radius: 50%; font: 11px var(--mono); color: var(--muted); }
+.pro-steps li.done::before { content: '✓'; border-color: var(--accent); color: var(--accent); }
+.pro-steps li span { flex: 1; }
+.pro-steps li b { font: 500 12px var(--mono); color: var(--muted); }
+.pro-actions { display: flex; justify-content: flex-end; }
+
+.pro-usage { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--border-2); border-radius: 6px; }
+.pro-usage-row { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--muted); }
+.pro-bar { height: 4px; border-radius: 2px; background: var(--border-2); overflow: hidden; margin-bottom: 4px; }
+.pro-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s var(--ease-out, ease-out); }
+
+.pro-total { display: flex; align-items: baseline; gap: 10px; }
+.pro-total b { font: 600 32px/1 var(--mono); color: var(--text); letter-spacing: -.02em; }
+.pro-total span { color: var(--muted); font-size: 13px; }
+.pro-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 8px 0; border-bottom: 1px solid var(--border-2); }
+.pro-chart i { flex: 1; min-width: 2px; background: var(--border-2); border-radius: 2px 2px 0 0; transition: background .15s; }
+.pro-chart i:hover { background: var(--accent); }
+.pro-chart i:last-child { background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.pro-chart-axis { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: -8px; }
+.pro-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pro-list h3 { margin: 0 0 8px; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pro-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 60px 40px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.pro-list-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-list-row i { height: 4px; border-radius: 2px; background: var(--accent); justify-self: start; }
+.pro-list-row b { font: 500 12px var(--mono); text-align: right; color: var(--muted); }
+
+.pro-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.pro-field input { font: 13px var(--mono); }
+.pro-kind { display: flex; gap: 16px; font-size: 13px; }
+.pro-kind label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pro-gh-msg { margin: 0; min-height: 1em; font: 12px var(--mono); color: var(--muted); }
+.pro-gh-msg.err { color: #f07a6a; }
+
+@media (max-width: 560px) {
+  .pro-perks li { grid-template-columns: 1fr; gap: 2px; }
+  .pro-lists { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .pro-bar i, .pro-chart i { transition: none; } }

@@ -1149,4 +1149,8 @@ export default {
   "used today": "bugün",
   "sign in for 20 a day": "giriş yap — günde 20",
   "This model costs money and your account with this service has no balance. Pick a model marked $0 in the list, or top up the account.": "Bu model ücretli ve bu servisteki hesabında bakiye yok. Listede $0 işaretli bir model seç ya da hesabına bakiye yükle.",
+  "Just want to talk an idea through?": "Sadece bir fikri konuşmak mı istiyorsun?",
+  "Try Kyvon": "Kyvon'u dene",
+  ", a free AI chat from the same maker →": ", aynı geliştiriciden ücretsiz bir yapay zekâ sohbeti →",
+  "Kyvon AI chat": "Kyvon yapay zekâ sohbeti",
 };

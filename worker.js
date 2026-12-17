@@ -2,7 +2,9 @@
 // /p/<slug> -> a page published from the editor (Supabase table `pages`, see supabase/publish.sql)
 //   forms on it post to /api/form/<slug> (stored in `form_submissions`, the author gets an e-mail via Resend), each visit counts a view (supabase/manage.sql)
 // /api/ai, /api/ai/quota -> free AI without a key for signed-in users (Groq, quota in supabase/ai.sql)
+// /api/pro, /api/sponsors/webhook -> openconstructor Pro (server/pro.js, supabase/pro.sql, PRO_SETUP.md)
 // everything else -> the static site (assets binding, SPA fallback)
+import { sponsorsWebhook, proStatus, proAI, isPro, ownerIsPro, withDesignRules } from './server/pro.js';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,47}$/;
 const HOME = 'https://openconstructor.pw';
@@ -61,7 +63,7 @@ function ogTags(html, slug, title, hash = ''){
   ].filter(([, k]) => !has(k)).map(([a, k, v]) => `<meta ${a}="${k}" content="${esc(v)}">`).join('\n');
 }
 
-function inject(html, slug, title, hash = ''){
+function inject(html, slug, title, hash = '', noBadge = false){
   let meta = ogTags(html, slug, title, hash);
   // oc.db (apps.js APP_DB) reads the page's address from here
   if (/<meta name="oc-app"/.test(html)) meta = `<meta name="oc-slug" content="${slug}">\n` + (meta || '');
@@ -77,6 +79,7 @@ function inject(html, slug, title, hash = ''){
       html = html.slice(0, at) + `\n<head>\n${meta}\n</head>\n` + html.slice(at);
     }
   }
+  if (noBadge) return html; // a Pro author's page: no "Made with" badge
   const i = html.toLowerCase().lastIndexOf('</body>');
   return i === -1 ? html + badge(slug) : html.slice(0, i) + badge(slug) + html.slice(i);
 }
@@ -121,10 +124,13 @@ async function countView(request, env, slug){
   const cache = caches.default;
   if (await cache.match(seen)) return;
   await cache.put(seen, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
-  await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/page_view`, {
-    method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_slug: slug }),
-  });
+  const headers = { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' };
+  // page_hit (supabase/pro.sql) also keeps views per day, country and source site for Pro analytics; no IP is stored
+  let source = '';
+  try { const ref = request.headers.get('referer'); if (ref) { const h = new URL(ref).hostname.replace(/^www\./, ''); if (!isMainHost(h)) source = h; } } catch {}
+  const country = /^[A-Z]{2}$/.test(request.cf?.country || '') ? request.cf.country : '';
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/page_hit`, { method: 'POST', headers, body: JSON.stringify({ p_slug: slug, p_country: country, p_source: source }) });
+  if (r.status === 404) await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/page_view`, { method: 'POST', headers, body: JSON.stringify({ p_slug: slug }) });
 }
 
 // A form sent from a published page: stored for the page's author (see supabase/manage.sql)
@@ -276,8 +282,8 @@ async function servePage(request, env, ctx, slug, screen = '', base = null){
       return notice(404, 'page not found', 'This page does not exist or was unpublished by its author.');
     }
     if (row.paused) return notice(404, 'page is turned off', 'The author has turned this page off for now. Try again later.');
-    const hash = await shotHash(env, slug).catch(() => '');
-    res = formsWork(new Response(inject(row.html, slug, row.title, hash), { status: 200, headers: { ...headersFor(row.html), 'Cache-Control': 'public, max-age=60' } }), slug);
+    const [hash, pro] = await Promise.all([shotHash(env, slug).catch(() => ''), ownerIsPro(env, slug)]);
+    res = formsWork(new Response(inject(row.html, slug, row.title, hash, pro), { status: 200, headers: { ...headersFor(row.html), 'Cache-Control': 'public, max-age=60' } }), slug);
     ctx.waitUntil(cache.put(key, res.clone()));
   }
   res = await routeScreens(res, screen, base ?? `/p/${slug}`, base === '');
@@ -776,7 +782,7 @@ async function callUpstreamStream(env, body){
   return last || { status: 503, text: 'no backend', be: null };
 }
 
-async function aiChat(request, env){
+async function aiChat(request, env, ctx){
   if (request.method !== 'POST') return fail(405, 'Method not allowed', { Allow: 'POST' });
   const token = bearer(request);
   if (!freeBackend(env)) return fail(503, 'The free openconstructor AI is not configured yet. Add your own key to keep going.');
@@ -787,6 +793,17 @@ async function aiChat(request, env){
   if (raw.length > AI_MAX_BODY) return tooBig();
   const parsed = parseAiBody(raw);
   if (parsed.error) return parsed.error;
+  parsed.body.messages = withDesignRules(env, parsed.body.messages);
+
+  // Pro (server/pro.js): our own model with a dollar allowance instead of the daily count. When the allowance
+  // is used up or no Pro model answers, the free AI below takes over, counted like for everyone else.
+  if (token) {
+    const u = await supabaseUser(env, token);
+    if (u && await isPro(env, u.id)) {
+      const res = await proAI(env, ctx, u.id, parsed.body, normalizeSSE).catch(e => { console.error('pro: failed', e?.message); return null; });
+      if (res) return res;
+    }
+  }
 
   // Signed in: the user's JWT goes to PostgREST, auth.uid() is the user whose quota is counted.
   // Signed out: a few generations a day per visitor, so people can try it before making an account.
@@ -1170,12 +1187,105 @@ export default {
   },
 };
 
+// ---------- Weekly challenge: one theme a week (UTC, Monday to Monday), entries and votes in KV ----------
+// ch:<week> = { entries: { <slug>: { title, owner, votes, at } } } · chv:<week>:<slug>:<user> = a vote (one per person per page)
+// Entering needs your own listed page; voting needs an account. Nothing here needs SQL.
+const WEEK_MS = 7 * 864e5, WEEK0 = Date.UTC(1970, 0, 5); // a Monday
+const CH_THEMES = [
+  ['A coffee shop that roasts its own beans', 'Landing page for a small coffee roastery: menu, beans of the month, visit us'],
+  ['Login screen', 'A login and sign-up screen for an app, with a memorable look'],
+  ['Portfolio of a photographer', 'Portfolio site for a street photographer: big photos, series, contact'],
+  ['Pricing page', 'A pricing page with three plans, a comparison table and FAQ'],
+  ['Weather app', 'A weather app screen: now, hourly, 7 days'],
+  ['Music festival', 'Landing page for a summer music festival: lineup, tickets, map'],
+  ['Dashboard for a tiny startup', 'Analytics dashboard: revenue, users, a chart and a table'],
+  ['Recipe page', 'A recipe page: ingredients with servings, steps, timer'],
+  ['Game main menu', 'Main menu for an indie game: play, settings, credits, animated background'],
+  ['Bookstore', 'Online shop for an independent bookstore: featured books, staff picks, cart'],
+  ['Personal link page', 'A one-page link-in-bio for a creator'],
+  ['Error 404', 'A 404 page people would want to share'],
+  ['Fitness tracker', 'A fitness tracker app: today, workouts, progress'],
+  ['Travel agency', 'Landing page for trips to one country: routes, prices, reviews'],
+  ['Product launch', 'Launch page for a new gadget: hero, features, specs, pre-order'],
+  ['Chat app', 'A messenger screen: chats list, conversation, composer'],
+  ['Museum exhibition', 'Page for a museum exhibition: works, dates, tickets'],
+  ['Habit tracker', 'A habit tracker mini-app that saves progress'],
+  ['Restaurant menu', 'A restaurant menu page with categories and dishes'],
+  ['Conference', 'Website for a tech conference: speakers, schedule, venue'],
+  ['Settings screen', 'A settings screen for an app: account, notifications, theme, privacy'],
+  ['Plant shop', 'Shop for house plants: catalog, care tips, delivery'],
+  ['Space mission', 'A site about a space mission: timeline, crew, live status'],
+  ['Newsletter', 'Landing page for a weekly newsletter: past issues, sign-up'],
+  ['Calculator', 'A beautiful calculator mini-app'],
+  ['Hotel booking', 'Hotel page: rooms, dates picker, amenities, booking'],
+];
+const chWeek = (t = Date.now()) => Math.floor((t - WEEK0) / WEEK_MS);
+const chTheme = w => { const [title, prompt] = CH_THEMES[((w % CH_THEMES.length) + CH_THEMES.length) % CH_THEMES.length]; return { title, prompt }; };
+const chEnds = w => new Date(WEEK0 + (w + 1) * WEEK_MS).toISOString();
+async function chLoad(env, w){ return (await env.SYNC.get('ch:' + w, 'json')) || { entries: {} }; }
+const chList = d => Object.entries(d.entries).map(([slug, e]) => ({ slug, title: e.title, votes: e.votes || 0, at: e.at })).sort((a, b) => b.votes - a.votes || a.at - b.at);
+
+async function challenge(request, env, ctx, url, action){
+  if (!env.SYNC) return fail(503, 'The challenge is not configured.');
+  const w = chWeek();
+  if (request.method === 'GET' && !action) {
+    const cached = await caches.default.match(new Request(`https://challenge.invalid/${w}`));
+    if (cached) return cached;
+    const [now, prev] = await Promise.all([chLoad(env, w), chLoad(env, w - 1)]);
+    const last = chList(prev);
+    const res = json(200, { week: w, ...chTheme(w), ends: chEnds(w), entries: chList(now),
+      last: { week: w - 1, ...chTheme(w - 1), winner: last[0] && last[0].votes > 0 ? last[0] : null, entries: last.length } },
+      { 'Cache-Control': 'public, max-age=30' });
+    ctx.waitUntil(caches.default.put(new Request(`https://challenge.invalid/${w}`), res.clone()));
+    return res;
+  }
+  if (request.method !== 'POST' || !['enter', 'vote', 'leave'].includes(action)) return fail(405, 'Method not allowed');
+  const token = bearer(request);
+  if (!token) return fail(401, action === 'vote' ? 'Sign in to vote.' : 'Sign in to enter.');
+  let body; try { body = await request.json(); } catch { return fail(400, 'Request body must be JSON.'); }
+  const slug = String(body?.slug || '');
+  if (!/^[a-z0-9][a-z0-9-]{2,47}$/.test(slug)) return fail(400, 'Unknown page.');
+  const user = await supabaseUser(env, token);
+  if (!user) return fail(401, 'Your session has expired. Sign in again.');
+  const gate = new Request(`https://challenge-gate.invalid/${user.id}`);
+  if (await caches.default.match(gate)) return fail(429, 'Too fast — try again in a moment.');
+  await caches.default.put(gate, new Response('1', { headers: { 'Cache-Control': 'max-age=2' } }));
+  const d = await chLoad(env, w);
+
+  if (action === 'enter' || action === 'leave') {
+    // the page must be the user's own and shown in the gallery (read with the user's own token: RLS decides)
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/pages?select=slug,title,owner,listed,hidden&slug=eq.${slug}`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+    const page = r.ok ? (await r.json())[0] : null;
+    if (!page || page.owner !== user.id) return fail(403, 'You can only enter your own pages.');
+    if (action === 'leave') { delete d.entries[slug]; }
+    else {
+      if (!page.listed || page.hidden) return fail(400, 'Show the page in the community gallery first.');
+      const mine = Object.values(d.entries).filter(e => e.owner === user.id).length;
+      if (!d.entries[slug] && mine >= 3) return fail(400, 'Three entries a week at most.');
+      d.entries[slug] = { title: String(page.title || slug).slice(0, 120), owner: user.id, votes: d.entries[slug]?.votes || 0, at: d.entries[slug]?.at || Date.now() };
+    }
+  } else {
+    const e = d.entries[slug];
+    if (!e) return fail(404, 'That page is not in this week\'s challenge.');
+    if (e.owner === user.id) return fail(400, 'You can\'t vote for your own page.');
+    const key = `chv:${w}:${slug}:${user.id}`;
+    if (await env.SYNC.get(key)) return json(200, { ok: true, already: true, votes: e.votes || 0 });
+    await env.SYNC.put(key, '1', { expirationTtl: 60 * 864e2 });
+    e.votes = (e.votes || 0) + 1;
+  }
+  await env.SYNC.put('ch:' + w, JSON.stringify(d));
+  ctx.waitUntil(caches.default.delete(new Request(`https://challenge.invalid/${w}`)));
+  return json(200, { ok: true, votes: d.entries[slug]?.votes || 0, entered: !!d.entries[slug] });
+}
+
 async function route(request, env, ctx){
     const url = new URL(request.url);
     if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') { url.protocol = 'https:'; return Response.redirect(url.toString(), 301); }
     if (!isMainHost(url.hostname)) return customDomain(request, env, ctx, url);
     if (url.pathname === '/api/domain') return domainApi(request, env, ctx, url);
-    if (url.pathname === '/api/ai' || url.pathname === '/api/ai/') return aiChat(request, env);
+    if (url.pathname === '/api/ai' || url.pathname === '/api/ai/') return aiChat(request, env, ctx);
+    if (url.pathname === '/api/pro') return proStatus(request, env, bearer(request));
+    if (url.pathname === '/api/sponsors/webhook') return sponsorsWebhook(request, env);
     if (url.pathname === '/api/ai/quota') return aiQuota(request, env);
     const rm = /^\/api\/relay\/([a-z0-9-]+)\/(models|chat\/completions)$/.exec(url.pathname);
     if (rm) return relay(request, rm[1], rm[2]);
@@ -1190,6 +1300,8 @@ async function route(request, env, ctx){
     if (dm) return dbApi(request, env, decodeURIComponent(dm[1]), url);
     const fm = /^\/api\/form\/([^/]+)$/.exec(url.pathname);
     if (fm) return request.method === 'POST' ? formSubmit(request, env, ctx, decodeURIComponent(fm[1])) : fail(405, 'Method not allowed', { Allow: 'POST' });
+    const cm = /^\/api\/challenge(?:\/(enter|vote|leave))?\/?$/.exec(url.pathname);
+    if (cm) return challenge(request, env, ctx, url, cm[1]);
     if (url.pathname === '/api/web') return request.method === 'GET' ? web(request, ctx, url) : fail(405, 'Method not allowed', { Allow: 'GET' });
     if (url.pathname === '/api/brand') return request.method === 'GET' ? brand(request, url) : fail(405, 'Method not allowed', { Allow: 'GET' });
     if (url.pathname.startsWith('/api/')) return fail(404, 'Not found');

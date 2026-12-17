@@ -173,6 +173,9 @@ body.och-open .ctx, body.och-open .toasts { z-index: 125; }
 .och-ideas button { padding: 8px 14px; border: 1px solid #ffffff14; border-radius: 99px; background: none; color: var(--text-2, #c9c9cf); font: 13.5px var(--sans); transition: background .15s, border-color .15s, color .15s; }
 .och-ideas button:hover { border-color: #ffffff2a; background: #ffffff08; color: var(--text, #f2f2f3); }
 .och-empty { text-align: center; animation: och-msg .4s cubic-bezier(.2,.8,.2,1); }
+.och-sister { margin: 12px 0 0; color: #8a8a8f; font-size: 13px; }
+.och-sister a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.och-sister a:hover { color: #f2f2f2; }
 .och-empty h1 { margin: 0; font: 600 clamp(26px, 3.4vw, 34px)/1.2 var(--sans); letter-spacing: -.035em; }
 
 /* phones: conversations slide over the messages */

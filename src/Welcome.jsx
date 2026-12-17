@@ -3,6 +3,7 @@ import logoSvg from './logo.svg?raw';
 import { templates } from './templates';
 import { t as tr, LANGS, lang, setLang } from '../i18n.js';
 import { loadTemplate, prefillPrompt, studio } from '../studio.js';
+import { getChallenge, timeLeft } from '../challenge.js';
 import { APP_EXAMPLES, appPreview } from '../apps.js';
 import { openCode } from '../code.js';
 import { go as goMode } from '../modes.js';
@@ -556,6 +557,8 @@ export default function Welcome(){
   }
   const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   const build = text => { const v = text.trim(); if (!v) return; close(() => prefillPrompt(v)); };
+  const [challenge, setChallenge] = useState(null);
+  useEffect(() => { getChallenge().then(c => c && setChallenge(c)); }, []);
   const [heroMode, setHeroMode] = useState('build');
   const heroInput = useRef(null), heroModes = useRef(null), navModes = useRef(null);
   useEffect(() => { if (!open) return; pill(heroModes.current); pill(navModes.current, { hover: true }); }, [open]);
@@ -588,6 +591,7 @@ export default function Welcome(){
               <a role="menuitem" href="/gallery">{tr('Gallery')}</a>
               <a role="menuitem" href="/top-ai">{tr('Top AI models')}</a>
               <a role="menuitem" href="/ai-models">{tr('AI models')}</a>
+              <a role="menuitem" href="https://kyvon.org/?ref=openconstructor" target="_blank" rel="noopener">{tr('Kyvon chat')} ↗</a>
               <a role="menuitem" href="https://github.com/Kuloka/openconstructor" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>GitHub</a>
               <div className="wl-more-sep" />
               <div className="wl-more-h">{tr('Language')}</div>
@@ -599,7 +603,9 @@ export default function Welcome(){
       </header>
 
       <section className="wl-hero">
-        <div className="wl-badge"><span className="wl-dot" /><span>AI interface builder · public beta</span></div>
+        {challenge
+          ? <a className="wl-badge wl-challenge" href="/gallery#challenge"><span className="wl-dot" /><span>{tr('Weekly challenge')}: <b>{challenge.title}</b> · {timeLeft(challenge.ends)}</span><span aria-hidden="true">→</span></a>
+          : <div className="wl-badge"><span className="wl-dot" /><span>AI interface builder · public beta</span></div>}
         <h1 className="wl-title">
           <span className="wl-title-line">Build interfaces</span>
           <Rotator />

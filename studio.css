@@ -1100,6 +1100,28 @@ body.chat-float .chat-panel.edged[data-edge="right"]:hover { --peek: -8px; }
 /* AI keys dialog: a quiet list — one row per service, hairlines between rows, no motion and no light effects.
    Search + filter on top; a switched-on row opens its key field underneath. */
 .modal-card.wide:has(.providers) { width: min(760px, 100%); }
+.key-drop { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 8px 8px 10px; border: 1px dashed var(--border-2); border-radius: 10px; background: var(--panel); transition: border-color .2s, box-shadow .2s; }
+.key-drop:focus-within { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.kd-ico { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--border-2); border-radius: 6px; color: var(--muted); font: 11px var(--mono); }
+.key-drop input { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 6px; border: 0; background: transparent; color: var(--text); font: 12.5px var(--mono); }
+.key-drop input:focus { outline: 0; }
+.key-drop .btn { height: 30px; font-size: 12px; }
+.kd-msg { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.kd-msg:empty { display: none; }
+.kd-msg.ok { color: var(--text); animation: kd-in .3s ease both; }
+.kd-msg.ok b { color: var(--accent); }
+.kd-msg.err { color: var(--err, #dc2626); animation: kd-in .3s ease both; }
+.kd-msg.pick > span { margin-right: 2px; }
+.kd-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; border: 1px solid var(--border-2); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; animation: kd-in .3s ease both; transition: border-color .15s, transform .15s; }
+.kd-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+.kd-chip .model-logo { transform: scale(.8); }
+.kd-chip:nth-child(3) { animation-delay: .03s } .kd-chip:nth-child(4) { animation-delay: .06s } .kd-chip:nth-child(5) { animation-delay: .09s } .kd-chip:nth-child(n+6) { animation-delay: .12s }
+.btn.kd-wait { border-color: var(--accent); color: var(--accent); animation: kd-pulse 1.4s ease-in-out infinite; }
+.prov.kd-flash { animation: kd-flash 1.6s ease; }
+@keyframes kd-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes kd-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); } }
+@keyframes kd-flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .kd-msg, .kd-chip, .btn.kd-wait, .prov.kd-flash { animation: none; } }
 .prov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .prov-bar input { flex: 1 1 220px; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--border-2); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
 .prov-bar input:focus { outline: 0; border-color: var(--text); }
@@ -1276,3 +1298,8 @@ body.chat-float .canvas-empty { padding-bottom: 150px; }
 body.chat-float .canvas-empty .empty-start { margin-top: 16px; padding: 14px 18px; }
 body.chat-float .canvas-empty .empty-cards { margin-top: 18px; }
 .float-composer:focus-within { box-shadow: inset 0 1px 0 #ffffff40, 0 30px 80px -24px #000; }
+
+/* a quiet pointer to Kyvon, the maker's AI chat */
+.empty-kyvon { margin-top: 14px; font: 12px/1.5 var(--mono, "JetBrains Mono", monospace); color: var(--muted, #8a8a8a); text-decoration: none; pointer-events: auto; opacity: .8; transition: opacity .2s, color .2s; animation: empty-rise .5s .34s var(--ease-out) both; }
+.empty-kyvon b { font-weight: 500; color: var(--text, #ddd); }
+.empty-kyvon:hover { opacity: 1; color: var(--accent, #e4572e); }

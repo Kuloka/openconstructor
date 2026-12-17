@@ -161,7 +161,7 @@ function paintMsgs(stick = true){
   const c = active();
   root.classList.toggle('is-empty', !c || !c.messages.length);
   if (!c || !c.messages.length) {
-    msgsEl.innerHTML = `<div class="och-empty"><h1>${esc(t('What can I help with?'))}</h1></div>`;
+    msgsEl.innerHTML = `<div class="och-empty"><h1>${esc(t('What can I help with?'))}</h1><p class="och-sister">${esc(t('Just want to talk, without building anything? Try'))} <a href="https://kyvon.org/?ref=openconstructor" target="_blank" rel="noopener">Kyvon</a> ${esc(t('— our free chat AI that remembers you.'))}</p></div>`;
     return;
   }
   const near = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 120;

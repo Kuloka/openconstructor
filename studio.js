@@ -1,6 +1,8 @@
 // The 200-component catalog is a separate chunk: the editor paints first, the catalog fills in right after
 let presets = [];
 const presetsReady = import('./presets.js').then(m => { presets = m.presets; stats.presets = presets.length; renderLibrary(); return presets; });
+import { STRUCTURE_RULES, normalizePlan, structureBrief, fixStructure } from './site-structure.js';
+import { recording, toggleRecord } from './record.js';
 import { t, lang, AI_LANG } from './i18n.js';
 import { track, failReason } from './track.js';
 import * as vault from './keyvault.js';
@@ -10,6 +12,7 @@ import { TARGETS } from './export-targets.js'; // the converters themselves (exp
 import { PRESETS as BG_PRESETS, DEFAULT_SPEC as BG_DEFAULT, toCSS as bgCSS, luminance as bgLum, mountBackgroundEditor } from './background.js';
 import logoSvg from './src/logo.svg?raw';
 import { startOpenRouter, finishOpenRouter } from './connect-openrouter.js';
+import { detectKey } from './key-detect.js';
 import { splitPage, numbered, applyPatch, PATCH_RULES } from './page-patch.js';
 import { INTERACTIVE_DOC, withInteractive, wirePage } from './interactive-kit.js';
 import { resolveIcons, ICONS_DOC } from './icon-tokens.js';
@@ -785,6 +788,8 @@ canvas.addEventListener('contextmenu', e => {
 window.addEventListener('oc:account-menu', e => openCtx(e.detail.x, e.detail.y, [
   { label: escapeHTML(authUser?.email || 'account'), run: () => {} },
   '-',
+  { label: 'openconstructor Pro', run: () => import('./pro.js').then(m => m.openPro()) },
+  '-',
   { label: 'sign out', danger: true, run: () => signOut() },
 ]));
 
@@ -1088,6 +1093,7 @@ $('export').onclick = () => {
     { label: 'HTML page', key: '.html', run: exportHTML },
     { label: 'Static site', key: '.zip', run: () => exportZip('static') },
     { label: 'Vite + React project', key: '.zip', run: () => exportZip('react') },
+    { label: 'GitHub repository', key: 'pro', run: () => import('./pro.js').then(m => m.openGitHubExport()) },
     { label: 'Roblox Studio live sync', key: 'plugin', run: () => window.dispatchEvent(new CustomEvent('oc:roblox-sync')) },
     '-',
     ...TARGETS.map(t => ({ label: t.label, key: t.ext, run: () => exportTo(t) })),
@@ -1239,15 +1245,21 @@ function setPlaying(on){
 $('playToggle').onclick = () => setPlaying(!playing);
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('.modal:not(.hidden)')) setPlaying(!playing); });
 // 📦 a whole project as .zip: static site or Vite + React app (export-zip.js)
+// The project as files ({ files, name, blob, file }): a static site or a Vite + React app. null = empty page.
+async function packProject(kind){
+  if (!items.length && !(studio.screens?.count() > 1)) return null;
+  const title = nameEl.textContent.trim() || 'My interface';
+  const z = await import('./export-zip.js');
+  const out = kind === 'react'
+    ? z.reactApp({ items, page, title, reactSource: (await import('./exporters.js')).toReact })
+    : z.staticSite({ html: buildHTML(), title });
+  return { ...out, title };
+}
 async function exportZip(kind){
   if (!items.length && !(studio.screens?.count() > 1)) { setState('nothing to export: the page is empty', 'warn'); return; }
-  const title = nameEl.textContent.trim() || 'My interface';
   try {
     setState('packing the project…', 'busy');
-    const z = await import('./export-zip.js');
-    const out = kind === 'react'
-      ? z.reactApp({ items, page, title, reactSource: (await import('./exporters.js')).toReact })
-      : z.staticSite({ html: buildHTML(), title });
+    const out = await packProject(kind);
     const a = document.createElement('a'); a.href = URL.createObjectURL(out.blob); a.download = out.file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     setState('saved: ' + out.file, 'ok');
   } catch (e) { setState('export failed: ' + e.message, 'error'); }
@@ -1461,6 +1473,7 @@ export function slashCommands(){
     { cmd: 'copy', icon: '¶', label: t('Rewrite texts'), hint: t('like a senior copywriter'), kind: 'prompt' },
     { cmd: 'fix', icon: '⚑', label: t('Fix layout'), hint: t('overlaps, overflow, contrast'), kind: 'prompt' },
     { cmd: '3d', icon: '◆', label: t('Add 3D'), hint: t('a real 3D object where it fits'), kind: 'prompt' },
+    { cmd: 'record', icon: '●', label: t('Record the build'), hint: t('film the next build as a video to share'), kind: 'toggle', on: recording() },
   ];
 }
 // what is switched on right now — small chips in the message box, a click turns them off
@@ -1469,6 +1482,7 @@ export function slashModes(){
   if (appOn) out.push({ cmd: 'app', label: 'app' });
   if (variantsOn) out.push({ cmd: 'x3', label: '×3' });
   const mine = myAgents.filter(a => a.on).length;
+  if (recording()) out.push({ cmd: 'record', label: '● rec' });
   if (agentsN !== 7 || mine) out.push({ cmd: 'agents', label: `${agentLimit()}${mine ? '+' + mine : ''} ${t('agents')}` });
   return out;
 }
@@ -1477,6 +1491,7 @@ export function runSlash(cmd){
   if (cmd === 'app') { appBtn.click(); return true; }
   if (cmd === 'x3') { variantsBtn.click(); return true; }
   if (cmd === 'agents') { openAgents(); return true; }
+  if (cmd === 'record') { toggleRecord(); return true; }
   return false;
 }
 const trigger = picker.querySelector('.model-trigger'), menu = picker.querySelector('.model-menu'), mSearch = picker.querySelector('input');
@@ -1536,6 +1551,7 @@ function loadModels(){ PROVIDERS.forEach(loadProvider); }
 // "AI keys" dialog: a plain list — one row per service (logo · name · note · switch), grouped no key · free · paid,
 // with a search box and a filter. Switching a service on opens its key field under the row.
 const provOpen = new Set();
+let awaitingKey = '', dropKey = ''; // smart key field state (see connectKey below)
 const provLogo = p => p.kind === 'proxy' || logo(p.logo) ? providerLogo(p) : `<span class="model-logo letter">${escapeHTML(p.name[0])}</span>`;
 let provQuery = '', provFilter = 'all';
 const provMatch = p => {
@@ -1557,7 +1573,7 @@ function renderProviders(){
     const tags = (p.noKey ? `<span class="prov-tag nokey">${escapeHTML(t('no key'))}</span>` : p.free ? `<span class="prov-tag free">${escapeHTML(t('free tier'))}</span>` : '') + (p.relay ? `<span class="prov-tag" title="${escapeHTML(t('its API does not accept browsers, so requests go through our server; nothing is stored'))}">relay</span>` : '');
     if (p.kind === 'proxy') return `<div class="prov on prov-free"><div class="prov-row">${provLogo(p)}<div class="prov-main"><div class="prov-name">${escapeHTML(p.name)}<span class="prov-tag free">$0</span></div><div class="prov-note">${escapeHTML(p.note)}</div></div><div class="prov-side">${authUser ? `<span class="prov-st ok">${escapeHTML(t('signed in'))}${quota ? ` · ${quota.used}/${quota.limit} ${escapeHTML(t('used today'))}` : ''}</span>` : `<button class="btn primary" type="button" data-free-signin>${escapeHTML(t('sign in for 20 a day'))}</button>`}</div></div></div>`;
     const keyBox = p.noKey ? (on && (p.optionalKey || status(p)) ? `<div class="prov-key">${p.optionalKey ? `<input type="password" data-key="${p.id}" value="${escapeHTML(k)}" placeholder="${escapeHTML(t('optional key — higher limits'))}" autocomplete="off" spellcheck="false">` : ''}${status(p)}</div>` : '')
-      : on ? `<div class="prov-key"><input type="password" data-key="${p.id}" value="${escapeHTML(k)}" placeholder="${escapeHTML(t('Paste your key') + (p.hint ? ' · ' + p.hint : ''))}" autocomplete="off" spellcheck="false"><div class="prov-btns">${p.id === 'openrouter' && !k ? `<button type="button" class="btn primary" data-or-connect>${escapeHTML(t('Sign in with OpenRouter'))}</button>` : ''}<a class="btn" href="${p.keyUrl}" target="_blank" rel="noreferrer">${escapeHTML(t('get a key'))} ↗</a>${k ? `<button type="button" class="btn" data-forget="${p.id}">${escapeHTML(t('remove key'))}</button>` : ''}</div>${status(p)}</div>`
+      : on ? `<div class="prov-key"><input type="password" data-key="${p.id}" value="${escapeHTML(k)}" placeholder="${escapeHTML(t('Paste your key') + (p.hint ? ' · ' + p.hint : ''))}" autocomplete="off" spellcheck="false"><div class="prov-btns">${p.id === 'openrouter' && !k ? `<button type="button" class="btn primary" data-or-connect>${escapeHTML(t('Sign in with OpenRouter'))}</button>` : ''}<a class="btn" href="${p.keyUrl}" target="_blank" rel="noreferrer" data-get-key="${p.id}">${escapeHTML(t('get a key'))} ↗</a>${!k ? `<button type="button" class="btn${awaitingKey === p.id ? ' kd-wait' : ''}" data-paste-for="${p.id}">${escapeHTML(t('paste key'))}</button>` : ''}${k ? `<button type="button" class="btn" data-forget="${p.id}">${escapeHTML(t('remove key'))}</button>` : ''}</div>${status(p)}</div>`
       : '';
     const saved = !on && k ? `<span class="prov-saved">${escapeHTML(t('key saved · switched off'))}</span>` : '';
     return `<div class="prov${on ? ' on' : ''}" data-prov="${p.id}"><div class="prov-row">${provLogo(p)}<div class="prov-main"><div class="prov-name">${escapeHTML(p.name)}${tags}</div><div class="prov-note">${escapeHTML(p.note)}</div></div><div class="prov-side">${saved}<button type="button" class="switch" role="switch" aria-checked="${on}" data-switch="${p.id}" aria-label="${escapeHTML(p.name)}"><i></i></button></div></div>${keyBox}</div>`;
@@ -1574,11 +1590,12 @@ function renderProviders(){
 }
 $('provSearch')?.addEventListener('input', e => { provQuery = e.target.value.trim().toLowerCase(); renderProviders(); });
 $('provFilter')?.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; provFilter = b.dataset.f; $('provFilter').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-checked', String(x === b))); renderProviders(); });
+const clearProvFilter = () => { provQuery = ''; provFilter = 'all'; if ($('provSearch')) $('provSearch').value = ''; $('provFilter')?.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.f === 'all'))); };
 // openSettings('openrouter') opens the dialog with that service switched on and its key field focused
 function openSettings(pid){
   $('rememberKeys').checked = remember; if (pid && byId(pid) && byId(pid).kind !== 'proxy') provOpen.add(pid);
   // a service asked for by name must be visible: clear the search and the filter
-  if (pid) { provQuery = ''; provFilter = 'all'; if ($('provSearch')) $('provSearch').value = ''; $('provFilter')?.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.f === 'all'))); }
+  if (pid) clearProvFilter();
   renderProviders(); showModal('settings');
   if (pid) requestAnimationFrame(() => { const r = $('providers').querySelector(`[data-prov="${pid}"]`); r?.scrollIntoView({ block: 'center' }); r?.querySelector('input')?.focus(); });
 }
@@ -1606,6 +1623,59 @@ $('providers').addEventListener('change', e => {
   const v = e.target.value.trim();
   if (v) keys[pid] = v; else delete keys[pid];
   saveKeys(); loadProvider(byId(pid)); renderStart();
+});
+// ── Smart key field: paste any key (or Ctrl+V anywhere in the dialog) and the service is recognized by its prefix
+// (key-detect.js), the key saved, the service switched on and checked by listing its models.
+// "get a key" → the person leaves for the service's key page; when they come back, that row's "paste key" lights up.
+function connectKey(pid, key){
+  keys[pid] = key; keysOff.delete(pid); saveOff(); provOpen.add(pid);
+  if (awaitingKey === pid) awaitingKey = '';
+  saveKeys(); clearProvFilter(); loadProvider(byId(pid)); renderStart();
+  requestAnimationFrame(() => { const r = $('providers').querySelector(`[data-prov="${pid}"]`); r?.scrollIntoView({ block: 'center', behavior: 'smooth' }); r?.classList.add('kd-flash'); });
+}
+function kdMsg(kind, html){ const m = $('keyDropMsg'); m.className = 'kd-msg ' + kind; m.innerHTML = html; }
+// Returns true when the text was a key we could place (or offer a choice for)
+function takeKey(raw, want){
+  const { key, ids } = detectKey(raw);
+  if (!key) return false;
+  const pid = want && (ids.includes(want) || !ids.length) ? want : ids.length === 1 ? ids[0] : '';
+  if (pid) {
+    connectKey(pid, key); $('keyDropInput').value = '';
+    kdMsg('ok', `${escapeHTML(t('Recognized'))}: <b>${escapeHTML(byId(pid).name)}</b> · ${escapeHTML(t('key saved, checking it…'))}`);
+    return true;
+  }
+  if (!ids.length) { kdMsg('err', escapeHTML(t("Couldn't tell which service this key is from. Switch the service on below and paste it into its own field."))); return false; }
+  dropKey = key;
+  kdMsg('pick', `<span>${escapeHTML(t('Which service is this key from?'))}</span>` + ids.map(id => `<button type="button" class="kd-chip" data-kd="${id}">${provLogo(byId(id))}${escapeHTML(byId(id).name)}</button>`).join(''));
+  return true;
+}
+$('keyDropInput').addEventListener('paste', e => { const v = e.clipboardData?.getData('text'); if (v && takeKey(v)) e.preventDefault(); });
+$('keyDropInput').addEventListener('change', e => { if (e.target.value.trim()) takeKey(e.target.value); });
+async function fromClipboard(want){
+  try { const v = await navigator.clipboard.readText(); if (!takeKey(v, want) && !detectKey(v).key) kdMsg('err', escapeHTML(t('No key in the clipboard. Copy it on the service’s page first.'))); }
+  catch { kdMsg('err', escapeHTML(t('The browser blocked reading the clipboard. Click the field and press Ctrl+V.'))); $('keyDropInput').focus(); }
+}
+$('keyDropPaste').onclick = () => fromClipboard();
+$('keyDrop').querySelector('.kd-ico').textContent = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘V' : 'Ctrl V';
+$('keyDropMsg').addEventListener('click', e => { const c = e.target.closest('[data-kd]'); if (c && dropKey) { const pid = c.dataset.kd; connectKey(pid, dropKey); dropKey = ''; kdMsg('ok', `${escapeHTML(t('Saved for'))} <b>${escapeHTML(byId(pid).name)}</b> · ${escapeHTML(t('checking it…'))}`); } });
+$('providers').addEventListener('click', e => {
+  const g = e.target.closest('[data-get-key]'); if (g) { awaitingKey = g.dataset.getKey; return; }
+  const pf = e.target.closest('[data-paste-for]'); if (pf) fromClipboard(pf.dataset.pasteFor);
+});
+// Ctrl+V anywhere in the dialog (not inside a field) goes to the smart field
+$('settings').addEventListener('paste', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  const v = e.clipboardData?.getData('text'); if (v && takeKey(v)) e.preventDefault();
+});
+// Back from the service's key page: light up that row, and if the browser already allows clipboard reads, fill it in
+window.addEventListener('focus', async () => {
+  if (!awaitingKey || $('settings').classList.contains('hidden')) return;
+  renderProviders();
+  try {
+    if ((await navigator.permissions.query({ name: 'clipboard-read' })).state !== 'granted') return;
+    const v = await navigator.clipboard.readText(), { key, ids } = detectKey(v);
+    if (key && ids.includes(awaitingKey) && key !== keys[awaitingKey]) takeKey(v, awaitingKey);
+  } catch {}
 });
 $('rememberKeys').onchange = e => { remember = e.target.checked; saveKeys(); };
 $('forgetKeys').onclick = () => { keys = {}; keysOff.clear(); saveOff(); saveKeys(); PROVIDERS.forEach(p => { if (!p.publicModels) delete modelsBy[p.id]; }); renderProviders(); renderPicker(); };
@@ -2010,7 +2080,8 @@ async function buildSwarm({ p, key, m, request, recent, system, stop, facts = ''
   const SWARM_MIN = Math.min(5, SWARM_MAX);
   stop.step('planning the page');
   const plan = `You are the lead designer of a team that builds ONE web page in parallel: you plan it, then each designer writes one section at the same time. Reply with ONLY one JSON object, no markdown fences:
-{"name":"short page name","reply":"one short friendly line to the user, in the language of the request","system":"…","direction":"…","accent":"#rrggbb","sections":[{"kind":"header","brief":"…","alt":false}]}
+{"name":"short page name","reply":"one short friendly line to the user, in the language of the request","audience":"…","goal":"…","cta":{"label":"…","to":"contact"},"system":"…","direction":"…","accent":"#rrggbb","sections":[{"kind":"header","id":"top","nav":null,"brief":"…","alt":false}]}
+${STRUCTURE_RULES}
 - sections: ${SWARM_MIN}–${SWARM_MAX} in page order, a header first and a footer last; pick what this kind of business really needs (a café: menu with real prices, hours, address, booking; a SaaS: value, how it works, product, pricing, FAQ; a portfolio: work first). "kind" is one lowercase word (header, hero, features, menu, pricing, gallery, testimonials, faq, cta, contact, footer…). "brief" (English, 1–3 sentences) says exactly what the section shows: layout idea, real-sounding texts, names, numbers and prices in the language of the request, which photo: or model: pictures to use — specific enough that a designer can build it without seeing the others.${mine.length ? `
 - The user's own agents build these sections at the same time — do NOT plan them, leave room for them: ${mine.map(a => `"${a.kind}" (${a.role || a.name})`).join('; ')}.` : ''}
 - system: the design system that fits this business best, one id of: ${PLANNER_SYSTEMS}. Do NOT write CSS — the system already has fonts, type scale, spacing, buttons, cards and grids. accent: one #rrggbb accent colour that suits the brand, or null to keep the system's own.
@@ -2026,13 +2097,17 @@ ${brandRules()}- Today is ${new Date().toISOString().slice(0, 10)}.`;
   if (!data) { stop.step('the plan came out garbled — building it in one go'); return null; }
   // the stage belongs to the swarm only once there is a plan (otherwise the single answer plays it as usual)
   const stage = stop.stage();
-  let secs = data.sections.slice(0, SWARM_MAX).map(s => ({ kind: String(s?.kind || 'section').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || 'section', brief: String(s?.brief || '').slice(0, 900), alt: s?.alt === true }));
+  let secs = data.sections.slice(0, SWARM_MAX).map(s => ({ kind: String(s?.kind || 'section').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || 'section', brief: String(s?.brief || '').slice(0, 900), alt: s?.alt === true, id0: s?.id, nav0: s?.nav }));
   // the user's agents go in before the closing CTA / contact / footer
   if (mine.length) {
     let at = secs.length; while (at > 1 && /footer|contact|cta|newsletter/.test(secs[at - 1].kind)) at--;
     secs.splice(at, 0, ...mine.map(a => ({ kind: a.kind, brief: (a.role || a.name).slice(0, 400), own: a })));
   }
   secs = secs.map((s, i) => ({ ...s, i }));
+  // what the page is for, anchors, menu and the one main button: shared by every agent (site-structure.js)
+  const structure = normalizePlan(data, secs);
+  secs = structure.secs;
+  if (structure.goal) stop.step('goal: ' + structure.goal + (structure.cta ? ` → «${structure.cta.label}»` : ''));
   // a hand-made design system (swarm-kit.js); the brand colour wins over the planner's accent. Plans with raw css still work.
   const css = SYSTEMS[data.system] || !data.css ? systemCSS(SYSTEMS[data.system] ? data.system : 'product', (page.brand?.on !== false && page.brand?.primary) || data.accent) : String(data.css).replace(/<\/?style[^>]*>/gi, '').slice(0, 6000);
   const lang = requestLang(request);
@@ -2042,7 +2117,7 @@ ${brandRules()}- Today is ${new Date().toISOString().slice(0, 10)}.`;
   stage?.swarm(pageCSS, secs.map(s => s.kind));
   stop.step('art direction: ' + dir);
   stop.step(`${secs.length} agents are building the sections at once: ${secs.map(s => s.kind).join(', ')}`);
-  const outline = secs.map(s => `${s.i + 1}. ${s.kind} — ${s.brief}`).join('\n');
+  const outline = secs.map(s => `${s.i + 1}. ${s.kind} (#${s.id}) — ${s.brief}`).join('\n');
   await presetsReady.catch(() => {});
   const used = new Set(); secs.forEach(s => { s.ref = !s.own && /hero|intro|banner/.test(s.kind) ? null : pickRef(s.own ? s.kind + ' ' + s.brief : s.kind, used); }); // the hero follows the direction's own example
   if (mine.length) stop.step('your agents: ' + mine.map(a => a.name + (a.model ? ' (' + (a.model.name || a.model.id) + ')' : '')).join(', '));
@@ -2051,7 +2126,7 @@ ${brandRules()}- Today is ${new Date().toISOString().slice(0, 10)}.`;
   const one = async s => {
     const n = s.i + 1, tag = s.kind === 'header' ? 'header' : s.kind === 'footer' ? 'footer' : 'section';
     const base = s.ref ? `\n\nLAYOUT INSPIRATION — «${s.ref.name}» from the openconstructor catalog. Borrow only its layout idea and craft details; rebuild it with the READY CLASSES and the shared variables (drop its own fonts, colours and container styles) and write every text in ${lang} for this business:\n\`\`\`html\n${s.ref.code}\n\`\`\`` : '';
-    const ask = `Page request: ${request}${facts ? '\n\n' + facts.slice(0, 5000).trim() : ''}\n\nThe page plan (other designers build the other sections at the same time):\n${outline}\n\nThe page is wrapped in .pg, which already holds the design system (fonts, type scale, colours, the ready classes) — do not redefine it.\n\nYOUR PART: section ${n} of ${secs.length} — ${s.kind}: ${s.brief}\n\nReply with ONLY one \`\`\`html block: an optional <style> where every selector starts with .s${n} (only for what the ready classes do not cover), then ONE <${tag} class="s${n}${tag === 'header' ? '' : ' sec'}${s.alt ? ' alt' : ''}">…</${tag}> element${tag === 'header' ? ' (a top bar: brand + nav + one button, give .s' + n + ' padding:20px 0)' : ''} with its content inside <div class="wrap">. All visible text in ${lang}.${s.own ? '' : directionBrief(dir, s.kind)}${base}`;
+    const ask = `Page request: ${request}${facts ? '\n\n' + facts.slice(0, 5000).trim() : ''}\n\nThe page plan (other designers build the other sections at the same time):\n${outline}\n\nThe page is wrapped in .pg, which already holds the design system (fonts, type scale, colours, the ready classes) — do not redefine it.\n\nYOUR PART: section ${n} of ${secs.length} — ${s.kind}: ${s.brief}\n\nReply with ONLY one \`\`\`html block: an optional <style> where every selector starts with .s${n} (only for what the ready classes do not cover), then ONE <${tag} class="s${n}${tag === 'header' ? '' : ' sec'}${s.alt ? ' alt' : ''}">…</${tag}> element${tag === 'header' ? ' (a top bar: brand + nav + one button, give .s' + n + ' padding:20px 0)' : ''} with its content inside <div class="wrap">. All visible text in ${lang}.${s.own ? '' : directionBrief(dir, s.kind)}${structureBrief(s, structure)}${base}`;
     for (let attempt = 0; attempt < 2; attempt++) {
       let acc = '';
       try {
@@ -2071,14 +2146,14 @@ ${brandRules()}- Today is ${new Date().toISOString().slice(0, 10)}.`;
   await Promise.all(Array.from({ length: lanes }, async () => { while (next < secs.length) { const s = secs[next++]; try { done[s.i] = { status: 'fulfilled', value: await run(s) }; } catch (reason) { done[s.i] = { status: 'rejected', reason }; } } }));
   const signin = done.find(x => x.status === 'rejected' && x.reason?.code === 'signin');
   if (signin) throw signin.reason;
-  const codes = done.map(x => x.status === 'fulfilled' ? x.value : '').filter(Boolean);
+  const codes = fixStructure(done.map(x => x?.status === 'fulfilled' ? x.value : ''), structure).filter(Boolean);
   if (codes.length < 2) {
     const why = done.find(x => x.status === 'rejected')?.reason;
     // a key or balance problem fails the single answer too (with its own message); anything else gets one more chance in one go
     if (why && (why.status === 401 || why.status === 402 || /balance|insufficient|credit|invalid api key|unauthor/i.test(String(why.message)))) throw why;
     stop.step('the agents could not finish — building the page in one go'); return null;
   }
-  return { action: 'add', full: true, name: String(data.name || 'New page').slice(0, 60), reply: String(data.reply || `Done — ${codes.length} agents built the page section by section.`), code: `<style>${pageCSS}</style><div class="pg">${codes.join('\n')}</div>` };
+  return { action: 'add', full: true, name: String(data.name || 'New page').slice(0, 60), reply: String(data.reply || `Done — ${codes.length} agents built the page section by section.`), code: `<style>${pageCSS}\nhtml{scroll-behavior:smooth}.pg [id]{scroll-margin-top:84px}</style><div class="pg">${codes.join('\n')}</div>` };
 }
 
 async function runAI(request, custom = {}){
@@ -2086,7 +2161,7 @@ async function runAI(request, custom = {}){
   if (!p) { $('chatStatus').textContent = 'Pick a model from the list below the input.'; return; }
   // the free AI works signed out too (a few tries a day); the server says when it's time to sign in
   if (!usable(m.pid)) { $('chatStatus').textContent = `Add a ${p.name} key to use this model.`; openSettings(); return; }
-  track('ai_send'); tokensTurn();
+  track('ai_send'); tokensTurn(); window.dispatchEvent(new CustomEvent('oc:ai-start'));
   // the composer's stop button (oc:stop) cancels every request of this turn, the swarm agents included
   const cancel = new AbortController(); aiCancel.signal = cancel.signal;
   const onStop = () => cancel.abort(); window.addEventListener('oc:stop', onStop);
@@ -2152,7 +2227,7 @@ Build recognizable things from MANY well-placed parts (a chair = seat + backrest
 - Your memory of the world is out of date (model names, versions, prices, news, who leads what): never present remembered facts as current. When "FRESH FACTS" or "Web results" are given, take every real name, number and date from them.
 - Internet: you can look things up on the web. When the request needs facts you may not know or that change (news, current events, prices, a real company, product, person, place or website, library docs, "find", "search", "latest", "today"), and the message has no "Web results" for it yet, reply with ONLY line 1: {"action":"search","query":"short web search query"} and nothing else — the results come back to you. Never search for things you can make up (design ideas, sample texts, generic content). When "Web results" are given, base your answer on them.
 - Do not style html or body; use unique class names with a shared prefix.
-- Understand the job first (silently, do not write the plan): who visits this page and the ONE thing it must make them do. Then pick the sections a real business of this kind needs — a café: menu with real prices, hours, address, booking; a SaaS: value in one line, how it works, product shots, pricing, FAQ, sign-up; a portfolio: selected work first, then about and contact; a tool or calculator: the tool itself above the fold, a short explanation, examples. Never pad with generic blocks.
+- Understand the job first (silently, do not write the plan): who visits this page and the ONE thing it must make them do. Then pick the sections a real business of this kind needs — a café: menu with real prices, hours, address, booking; a SaaS: value in one line, how it works, product shots, pricing, FAQ, sign-up; a portfolio: selected work first, then about and contact; a tool or calculator: the tool itself above the fold, a short explanation, examples. Never pad with generic blocks. Order them as a story: hook with the main button → proof → what and how → details → doubts answered → the same main button again. For a whole page: every section has an id, the menu links only to those ids (3–5 links), one main button text used everywhere, exactly one <h1> (in the hero), <h2> for section titles.
 - Copy like a senior copywriter: specific, concrete and short — real-sounding names, numbers, prices, places, dates and outcomes ("Ships in 48 hours", "4.9 from 2,300 reviews"); no lorem ipsum, no "Feature 1", no empty buzzwords ("innovative solutions", "next level"). Headlines say the benefit; buttons say the action ("Book a table", not "Submit").
 - Craft like a senior product designer (Linear, Stripe, Vercel, Apple level):
   · a small design system — define colours as CSS variables on your root wrapper class (not :root, html or body) (--bg, --surface, --text, --muted, --line, --accent) and reuse them; ONE accent colour, neutrals for everything else; no rainbow, no purple-to-blue gradient clichés unless asked;
@@ -2452,6 +2527,7 @@ export const studio = {
   selected: () => selected,
   frame: id => nodes.get(id)?.querySelector('iframe') || null,
   html: () => buildHTML(),
+  pack: kind => packProject(kind),
   // write (each call is one undo step)
   update(mutate){ checkpoint(); const next = mutate(items.map(x => ({ ...x }))); if (Array.isArray(next)) items = next; render(); },
   setPage(patch, { refresh = false } = {}){ page = { ...page, ...patch }; store.set('oc-page', page); if (refresh) for (const el of nodes.values()) el._key = null; render(); },

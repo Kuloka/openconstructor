@@ -46,6 +46,22 @@
   .gal-empty { padding: 60px 20px; border: 1px dashed #363636; border-radius: 10px; text-align: center; color: #959595; }
   .gal-more { display: flex; margin: 28px auto 0; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
   .gal-more[hidden], .gal-empty[hidden] { display: none; }
+  .ch { margin: 0 0 40px; padding: 24px; border: 1px solid #262626; border-radius: 12px; background: #0e0e0e; }
+  .ch[hidden] { display: none; }
+  .ch-k { color: #8a8a8a; font: 12px/1.4 ui-monospace, "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; }
+  .ch h2 { margin: 8px 0 6px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; }
+  .ch-p { margin: 0 0 16px; color: #a3a3a3; max-width: 640px; }
+  .ch-act { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; color: #8a8a8a; font-size: 13px; }
+  .ch-act .cta { margin: 0; }
+  .ch-last { margin-top: 14px; color: #8a8a8a; font-size: 13px; }
+  .ch-last a { color: #f2f2f2; }
+  .ch .gal-grid { margin-top: 22px; }
+  .ch-vote { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid #363636; border-radius: 6px; background: transparent; color: #f2f2f2; font: inherit; font-size: 12px; cursor: pointer; transition: border-color .2s, background .2s; }
+  .ch-vote:hover { border-color: #f2f2f2; }
+  .ch-vote.on { background: #f2f2f2; color: #0a0a0a; border-color: #f2f2f2; }
+  .ch-vote:disabled { cursor: default; opacity: .7; }
+  .ch-msg { min-height: 18px; margin-top: 10px; color: #b3a6a0; font-size: 13px; }
+  .gal-all { margin: 0 0 16px; font-size: 18px; }
   @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
   @media (prefers-reduced-motion: reduce) { .gal-card { animation: none; transition: none; } .gal-card:hover .gal-shot iframe { transform: scale(var(--s, .2)); } .gal-card:hover .gal-shot img { transform: none; } .gal-shot.long::after { display: none; } }
 </style>
@@ -71,12 +87,22 @@
     </div>
     <input class="gal-search" id="q" type="search" placeholder="search by title or link" aria-label="Search the gallery">
   </div>
+  <section class="ch" id="challenge" hidden>
+    <div class="ch-k" id="chK">Weekly challenge</div>
+    <h2 id="chTitle"></h2>
+    <p class="ch-p" id="chPrompt"></p>
+    <div class="ch-act"><a class="cta" href="/?challenge=1">Build it</a><span id="chCount"></span></div>
+    <div class="ch-msg" id="chMsg" aria-live="polite"></div>
+    <div class="gal-grid" id="chGrid"></div>
+    <div class="ch-last" id="chLast"></div>
+  </section>
+  <h2 class="gal-all" id="galAll" hidden>All pages</h2>
   <div class="gal-grid" id="grid" aria-live="polite"></div>
   <div class="gal-empty" id="empty" hidden></div>
   <button class="cta gal-more" id="more" hidden>load more</button>
 </main>
 <footer>
-  <a href="/">openconstructor</a><a href="https://github.com/Kuloka/openconstructor">GitHub</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+  <a href="/">openconstructor</a><a href="https://github.com/Kuloka/openconstructor">GitHub</a><a href="https://kyvon.org/?ref=openconstructor">Kyvon chat</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
   <p>Pages are made by users. See something wrong? Use “report” under it.</p>
 </footer>
 <script type="module">
@@ -126,7 +152,7 @@
   // Cards show the page picture saved at publish time; on hover it scrolls through the whole page.
   // Pages published before pictures existed fall back to a live (static, top-only) preview.
   function fit(){
-    grid.querySelectorAll('.gal-shot').forEach(s => {
+    document.querySelectorAll('.gal-shot').forEach(s => {
       const el = s.firstElementChild;
       if (el.tagName === 'IFRAME') { el.style.setProperty('--s', s.clientWidth / 1440); return; }
       if (!el.dataset.hooked) {
@@ -145,6 +171,54 @@
   let t; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { query = q.value.trim(); load(true); }, 250); });
   more.addEventListener('click', () => load(false));
   load(true);
+
+  // ── weekly challenge (worker.js /api/challenge) ──
+  const $c = id => document.getElementById(id);
+  const VOTED = 'oc-ch-voted';
+  const voted = () => { try { return JSON.parse(localStorage.getItem(VOTED)) || {}; } catch { return {}; } };
+  function token(){
+    try { const s = JSON.parse(localStorage.getItem('sb-cxzdfjccdggeudsjxjbp-auth-token')); return s?.access_token || null; } catch { return null; }
+  }
+  const left = ends => { const ms = Date.parse(ends) - Date.now(); if (!(ms > 0)) return 'ending now'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d ? `${d}d ${h}h left` : `${h || 1}h left`; };
+  async function challenge(){
+    let c; try { const r = await fetch('/api/challenge'); if (r.ok) c = await r.json(); } catch {}
+    if (!c) return;
+    $c('challenge').hidden = false; $c('galAll').hidden = false;
+    $c('chK').textContent = `Weekly challenge · ${left(c.ends)}`;
+    $c('chTitle').textContent = c.title;
+    $c('chPrompt').textContent = c.prompt + '. Build it, publish it to the gallery and tick “enter the weekly challenge”. Signed-in people vote; the page with the most votes wins the week.';
+    $c('chCount').textContent = c.entries.length ? `${c.entries.length} ${c.entries.length === 1 ? 'entry' : 'entries'} so far` : 'No entries yet — be the first.';
+    const v = voted()[c.week] || [];
+    $c('chGrid').innerHTML = c.entries.map((p, i) => `
+      <article style="animation-delay:${Math.min(i, 12) * 40}ms">
+        <a class="gal-card" href="/p/${esc(p.slug)}" target="_blank" rel="noopener">
+          <div class="gal-shot"><img src="/api/shot/${esc(p.slug)}" loading="lazy" alt="" data-slug="${esc(p.slug)}"></div>
+          <div class="gal-meta"><b>${esc(p.title || p.slug)}</b><span>${i === 0 && p.votes ? 'leading' : ''}</span></div>
+        </a>
+        <div class="gal-foot"><span>/p/${esc(p.slug)}</span><nav><button type="button" class="ch-vote${v.includes(p.slug) ? ' on' : ''}" data-vote="${esc(p.slug)}" data-week="${c.week}" aria-label="Vote for ${esc(p.title || p.slug)}">▲ <span>${p.votes}</span></button></nav></div>
+      </article>`).join('');
+    const l = c.last;
+    $c('chLast').innerHTML = l?.winner ? `Last week, “${esc(l.title)}”: won by <a href="/p/${esc(l.winner.slug)}" target="_blank" rel="noopener">${esc(l.winner.title || l.winner.slug)}</a> with ${l.winner.votes} ${l.winner.votes === 1 ? 'vote' : 'votes'}.` : '';
+    fit();
+    if (location.hash === '#challenge') $c('challenge').scrollIntoView();
+  }
+  $c('chGrid').addEventListener('click', async e => {
+    const b = e.target.closest('[data-vote]'); if (!b || b.classList.contains('on')) return;
+    const msg = $c('chMsg'), tk = token();
+    if (!tk) { msg.innerHTML = 'Sign in on <a href="/">openconstructor</a> to vote, then come back here.'; return; }
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/challenge/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ slug: b.dataset.vote }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { msg.innerHTML = 'Your sign-in has expired. Open <a href="/">openconstructor</a> once, then vote again.'; return; }
+      if (!r.ok) { msg.textContent = d?.error?.message || 'Could not vote. Try again.'; return; }
+      b.classList.add('on'); b.querySelector('span').textContent = d.votes; msg.textContent = d.already ? 'You already voted for this one.' : 'Thanks — vote counted.';
+      const all = voted(); (all[b.dataset.week] ||= []).push(b.dataset.vote);
+      try { localStorage.setItem(VOTED, JSON.stringify({ [b.dataset.week]: all[b.dataset.week] })); } catch {}
+    } catch { msg.textContent = 'Could not vote. Check your connection.'; }
+    finally { b.disabled = false; }
+  });
+  challenge();
 </script>
 </body>
 </html>

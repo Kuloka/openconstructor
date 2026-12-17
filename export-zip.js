@@ -48,7 +48,7 @@ export function staticSite({ html, title }){
   const page = extractImages(html, 'assets', files);
   files.unshift({ name: 'index.html', data: page });
   files.push({ name: 'README.md', data: `# ${title}\n\nMade with [openconstructor](https://openconstructor.pw).\n\nOpen \`index.html\` in a browser, or upload this folder to any static hosting (Cloudflare Pages, Netlify, GitHub Pages, Vercel).\n` });
-  return { blob: zip(files), file: slug(title) + '-site.zip' };
+  return { blob: zip(files), file: slug(title) + '-site.zip', files, name: slug(title) };
 }
 
 // reactSource(items, page, title) is exporters.toReact; image URLs become /assets/… in public/
@@ -66,5 +66,5 @@ export function reactApp({ items, page, title, reactSource }){
     { name: '.gitignore', data: 'node_modules\ndist\n' },
     { name: 'README.md', data: `# ${title}\n\nMade with [openconstructor](https://openconstructor.pw).\n\n\`\`\`\nnpm install\nnpm run dev\n\`\`\`\n\n\`npm run build\` puts the site into \`dist/\`. The page lives in \`src/App.jsx\`; pictures are in \`public/assets/\`.\n` },
   );
-  return { blob: zip(files), file: name + '-react.zip' };
+  return { blob: zip(files), file: name + '-react.zip', files, name };
 }

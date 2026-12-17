@@ -425,3 +425,18 @@ Exploring: после поиска runAI открывает 2 лучших ре�
 - БАГ: командная сборка (buildSwarm) на OVH (2 запроса/мин) слала 8 параллельных запросов → шторм 429, вечное «думает». Фикс: у провайдера поле rpm (ovh rpm: 2), при rpm<6 buildSwarm возвращает null → страница одним ответом; повтор после 429 ждёт Retry-After (до 60с), e.retryAfter в providers.js.
 - wireControls: ссылка с текстом-телефоном/почтой → tel:/mailto: (ИИ ставил им #order).
 - Итог: DeepSeek на OVH собрал лендинг кофейни за 109 с, все ссылки живые, без горизонтального скролла на 390px.
+
+ЧЕЛЛЕНДЖ, ЗАПИСЬ, СТРУКТУРА, KYVON (2026-12-13)
+-----------------------------------------------
+challenge.js + worker.js challenge(): тема недели (CH_THEMES, неделя UTC с понедельника, chWeek), всё в KV SYNC без SQL:
+  ch:<week> = { entries: { slug: { title, owner, votes, at } } }, chv:<week>:<slug>:<user> = голос (60 дней).
+  GET /api/challenge (тема, конец, работы по голосам, победитель прошлой недели); POST /api/challenge/enter|leave (своя страница
+  из галереи, ≤3 в неделю), /vote (вход нужен, за свою нельзя, один голос на страницу). Галерея: блок #challenge с голосованием
+  (токен берётся из localStorage sb-…-auth-token). Стартовый экран: бейдж .wl-challenge. /?challenge=1 → тема в поле запроса,
+  'oc-challenge-week'; окно публикации: галочка #pubChallenge (ставит и «в галерею»).
+record.js: /record — getDisplayMedia (вкладка, обрезка до #canvas через CropTarget в Chrome), запись от oc:ai-start до oc:ai-idle
+  (+2 с), карточка .rec-card: видео, скачать (MP4, где браузер умеет, иначе WebM), поделиться. Ничего не загружается.
+site-structure.js: планировщик роя пишет audience, goal, cta {label,to}, у секций id и nav (STRUCTURE_RULES); normalizePlan чистит,
+  structureBrief даёт каждому агенту якорь, меню, главную кнопку и правило одного h1; fixStructure после сборки чинит ссылки
+  на несуществующие якоря, ставит id и понижает лишние h1. Тесты: tests/unit/site-structure.test.js.
+Kyvon: строка в пустом чате (.och-sister), пункт в «Ещё» на стартовом экране, ссылка в подвале галереи (?ref=openconstructor).

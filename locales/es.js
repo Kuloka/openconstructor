@@ -1151,4 +1151,8 @@ export default {
   "used today": "hoy",
   "sign in for 20 a day": "entra — 20 al día",
   "This model costs money and your account with this service has no balance. Pick a model marked $0 in the list, or top up the account.": "Este modelo es de pago y tu cuenta en este servicio no tiene saldo. Elige un modelo marcado con $0 en la lista o recarga la cuenta.",
+  "Just want to talk an idea through?": "¿Solo quieres hablar de una idea?",
+  "Try Kyvon": "Prueba Kyvon",
+  ", a free AI chat from the same maker →": ", un chat de IA gratis del mismo creador →",
+  "Kyvon AI chat": "Chat de IA Kyvon",
 };

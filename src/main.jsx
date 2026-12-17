@@ -15,6 +15,7 @@ import '../app-db.js';
 import '../github-star.js';
 import '../publish.js';
 import '../remix.js';
+import '../challenge.js';
 import '../versions.js';
 import '../projects.js';
 import '../local-projects.js';
@@ -28,6 +29,8 @@ import '../code.js';
 import '../chat.js';
 import '../modes.js';
 import '../thinking-cursor.js';
+// back from GitHub (Pro: linking the account, or an export waiting for repository access)
+if (sessionStorage.getItem('oc-gh-export') || /[?&]pro=1\b/.test(location.search)) import('../pro.js');
 import Welcome from './Welcome';
 import {langSelect} from '../i18n.js';
 import '../opencode.css';
