@@ -51,7 +51,9 @@ export async function openPro(){
     <div class="pro-usage-row"><span>this week</span><span>${st.usage.week}%</span></div><div class="pro-bar"><i style="width:${st.usage.week}%"></i></div>
     <p class="pro-muted">When it runs out, generations keep going on the free model.</p></div>` : '';
   const viaPatreon = st.patreonReady || !st.sponsor;
-  const steps = !st.signedIn
+  const open = st.patreonReady || !!st.sponsor;
+  const steps = !open ? '<p class="pro-muted">Pro opens in a few days. Everything above is already built.</p>'
+    : !st.signedIn
     ? `<div class="pro-actions"><button class="btn primary" type="button" data-pro="signin">sign in to get Pro</button></div>`
     : st.pro ? '' : viaPatreon ? `<ol class="pro-steps">
         <li><span>Join the Pro tier on Patreon, $9.99 a month</span><a class="btn primary" href="${esc(st.patreon || PATREON)}" target="_blank" rel="noopener">join</a></li>

@@ -132,11 +132,13 @@ const rest = {};   // provider name -> time it may be tried again (per Worker in
 function providers(env){
   const list = [];
   if (env.MODEL_BASE_URL && env.MODEL && env.MODEL_API_KEY) list.push({
-    name: 'kyvon', base: env.MODEL_BASE_URL.replace(/\/$/, ''), model: env.MODEL, key: env.MODEL_API_KEY, reasoning: env.REASONING_PARAM || 'qwen',
-    priceIn: usd(env, 'PRICE_IN_PER_M', 0.30), priceOut: usd(env, 'PRICE_OUT_PER_M', 1.20),
+    name: 'kyvon', base: env.MODEL_BASE_URL.trim().replace(/\/$/, ''), model: env.MODEL.trim(), key: env.MODEL_API_KEY.trim(), reasoning: env.REASONING_PARAM || 'qwen',
+    priceIn: usd(env, 'PRICE_IN_PER_M', 0.10), priceOut: usd(env, 'PRICE_OUT_PER_M', 0.89),   // CoreWeave Forge prices
   });
-  if (env.FALLBACK_BASE_URL && env.FALLBACK_MODEL && env.FALLBACK_API_KEY) list.push({
-    name: 'backup', base: env.FALLBACK_BASE_URL.replace(/\/$/, ''), model: env.FALLBACK_MODEL, key: env.FALLBACK_API_KEY, reasoning: env.FALLBACK_REASONING_PARAM || 'openrouter',
+  // backup: FALLBACK_* if set, else the free AI's own OpenRouter key with a strong Qwen (paid from its credit)
+  const fbKey = (env.FALLBACK_API_KEY || env.OPENROUTER_API_KEY || '').trim();
+  if (fbKey) list.push({
+    name: 'backup', base: (env.FALLBACK_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''), model: env.FALLBACK_MODEL || 'qwen/qwen4-35b-a3b', key: fbKey, reasoning: env.FALLBACK_REASONING_PARAM || 'openrouter',
     priceIn: usd(env, 'FALLBACK_PRICE_IN_PER_M', 0.10), priceOut: usd(env, 'FALLBACK_PRICE_OUT_PER_M', 0.40),
   });
   return list.filter(p => !(rest[p.name] > Date.now()));
