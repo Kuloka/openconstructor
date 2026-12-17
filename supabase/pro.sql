@@ -1,11 +1,23 @@
--- openconstructor Pro: GitHub Sponsors, the Pro AI allowance and page analytics.
+-- openconstructor Pro: Patreon (or GitHub Sponsors), the Pro AI allowance and page analytics.
 -- Run in the Supabase SQL editor AFTER publish.sql and manage.sql. Safe to run more than once.
 --
--- How someone becomes Pro:
+-- How someone becomes Pro through Patreon (the main way):
+--   1. They join the Pro tier on Patreon and press "connect Patreon" in the Pro window.
+--   2. The worker (/api/patreon/callback, /api/patreon/webhook) keeps public.patrons up to date.
+-- Through GitHub Sponsors (if it is ever approved):
 --   1. They sponsor github.com/sponsors/<you> on a tier of at least PRO_MIN_USD (worker var, default 5).
 --   2. GitHub calls the worker (/api/sponsors/webhook), which writes a row in public.sponsors.
 --   3. Their openconstructor account has GitHub linked (signed in with GitHub, or "link GitHub" in the Pro window).
 --   is_pro() matches the two through auth.identities. Nothing to copy by hand.
+-- ---------------------------------------------------------------- Patreon members (written by the worker only)
+create table if not exists public.patrons (
+  patreon_id text primary key,
+  user_id    uuid unique references auth.users (id) on delete cascade,   -- null until they press "connect Patreon"
+  active     boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.patrons enable row level security;
+
 -- Manual grants (a crypto payment, a gift, yourself): insert into public.pro_grants (user_id, until).
 
 -- ---------------------------------------------------------------- sponsors (written by the worker only)
@@ -32,6 +44,7 @@ create or replace function public.is_pro(uid uuid, min_usd integer default 5)
 returns boolean language sql stable security definer set search_path = '' as $$
   select uid is not null and (
     exists (select 1 from public.pro_grants g where g.user_id = uid and (g.until is null or g.until > now()))
+    or exists (select 1 from public.patrons p where p.user_id = uid and p.active)
     or exists (
       select 1 from auth.identities i
       join public.sponsors s on s.github_id::text = i.provider_id
@@ -49,7 +62,8 @@ create or replace function public.my_pro()
 returns json language sql stable security definer set search_path = '' as $$
   select json_build_object(
     'pro', public.is_pro(auth.uid()),
-    'github', (select i.identity_data->>'user_name' from auth.identities i where i.user_id = auth.uid() and i.provider = 'github' limit 1)
+    'github', (select i.identity_data->>'user_name' from auth.identities i where i.user_id = auth.uid() and i.provider = 'github' limit 1),
+    'patreon', exists (select 1 from public.patrons p where p.user_id = auth.uid())
   );
 $$;
 revoke all on function public.my_pro() from public, anon;

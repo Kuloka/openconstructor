@@ -30,7 +30,7 @@ import '../chat.js';
 import '../modes.js';
 import '../thinking-cursor.js';
 // back from GitHub (Pro: linking the account, or an export waiting for repository access)
-if (sessionStorage.getItem('oc-gh-export') || /[?&]pro=1\b/.test(location.search)) import('../pro.js');
+if (sessionStorage.getItem('oc-gh-export') || /[?&]pro=/.test(location.search)) import('../pro.js');
 import Welcome from './Welcome';
 import {langSelect} from '../i18n.js';
 import '../opencode.css';

@@ -4,7 +4,8 @@
 // /api/ai, /api/ai/quota -> free AI without a key for signed-in users (Groq, quota in supabase/ai.sql)
 // /api/pro, /api/sponsors/webhook -> openconstructor Pro (server/pro.js, supabase/pro.sql, PRO_SETUP.md)
 // everything else -> the static site (assets binding, SPA fallback)
-import { sponsorsWebhook, proStatus, proAI, isPro, ownerIsPro, withDesignRules } from './server/pro.js';
+import { sponsorsWebhook, proStatus, proAI, isPro, ownerIsPro, withDesignRules, forgetPro } from './server/pro.js';
+import { patreonStart, patreonCallback, patreonWebhook } from './server/patreon.js';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,47}$/;
 const HOME = 'https://openconstructor.pw';
@@ -1286,6 +1287,13 @@ async function route(request, env, ctx){
     if (url.pathname === '/api/ai' || url.pathname === '/api/ai/') return aiChat(request, env, ctx);
     if (url.pathname === '/api/pro') return proStatus(request, env, bearer(request));
     if (url.pathname === '/api/sponsors/webhook') return sponsorsWebhook(request, env);
+    if (url.pathname === '/api/patreon/start') {
+      if (request.method !== 'POST') return fail(405, 'Method not allowed', { Allow: 'POST' });
+      const t = bearer(request), u = t ? await supabaseUser(env, t) : null;
+      return patreonStart(env, url, u?.id || null);
+    }
+    if (url.pathname === '/api/patreon/callback') return patreonCallback(env, url, forgetPro);
+    if (url.pathname === '/api/patreon/webhook') return patreonWebhook(env, request, forgetPro);
     if (url.pathname === '/api/ai/quota') return aiQuota(request, env);
     const rm = /^\/api\/relay\/([a-z0-9-]+)\/(models|chat\/completions)$/.exec(url.pathname);
     if (rm) return relay(request, rm[1], rm[2]);

@@ -1,5 +1,6 @@
 // openconstructor Pro (see supabase/pro.sql and PRO_SETUP.md)
 //
+//   /api/patreon/*              Pro through Patreon (server/patreon.js), the main way to pay
 //   POST /api/sponsors/webhook  GitHub Sponsors tells us a sponsorship started, changed or ended
 //   GET  /api/pro               the signed-in user's status: { pro, github, usage, sponsor }
 //   proAI(...)                  Pro generations from /api/ai: our model first (kyvon-1 on RunPod), then a strong backup
@@ -31,6 +32,7 @@ export const proReady = env => !!(env.SUPABASE_SERVICE_ROLE_KEY && env.SUPABASE_
 // ---------------------------------------------------------------- who is Pro
 // Short in-memory cache per Worker instance: one lookup per user a minute, not one per request.
 const proCache = new Map();
+export const forgetPro = () => proCache.clear();
 export async function isPro(env, uid){
   if (!uid || !proReady(env)) return false;
   const hit = proCache.get(uid);
@@ -106,18 +108,19 @@ const spendAdd = (env, who, micro) => rpc(env, 'spend_add', { p_who: who, p_micr
 
 export async function proStatus(request, env, token){
   if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
-  const sponsor = env.SPONSORS_URL || null;
-  if (!token) return json(200, { pro: false, github: null, sponsor, signedIn: false });
+  const sponsor = env.SPONSORS_URL || null, patreon = env.PATREON_URL || null;
+  const join = { sponsor, patreon, patreonReady: !!(env.PATREON_CLIENT_ID && env.PATREON_CLIENT_SECRET) };
+  if (!token) return json(200, { pro: false, github: null, signedIn: false, ...join });
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/my_pro`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
   if (r.status === 401 || r.status === 403) return json(401, { error: 'Your session has expired. Sign in again.' });
-  if (!r.ok) return json(200, { pro: false, github: null, sponsor, signedIn: true, ready: false });   // pro.sql not run yet
+  if (!r.ok) return json(200, { pro: false, github: null, signedIn: true, ready: false, ...join });   // pro.sql not run yet
   const me = await r.json();
   let usage = null;
   if (me?.pro && proReady(env)) {
     const u = await userId(env, token);
     if (u) usage = usageView(env, await spendToday(env, `u:${u}`).catch(() => ({ mine: 0, week: 0 })));
   }
-  return json(200, { pro: !!me?.pro, github: me?.github || null, sponsor, signedIn: true, ready: true, usage });
+  return json(200, { pro: !!me?.pro, github: me?.github || null, patreonLinked: !!me?.patreon, signedIn: true, ready: true, usage, ...join });
 }
 async function userId(env, token){
   const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } });

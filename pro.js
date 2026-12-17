@@ -1,12 +1,13 @@
 // openconstructor Pro in the editor: the Pro window, page analytics and export to a GitHub repository.
-// The server side is server/pro.js; who is Pro is decided there (GitHub Sponsors + a linked GitHub account).
+// The server side is server/pro.js; who is Pro is decided there (Patreon, or GitHub Sponsors + a linked GitHub account).
 // Loaded on demand (account menu, export menu, the 👁 chip in "your published pages").
 import { supabase, openAuth } from './auth.js';
 import { studio } from './studio.js';
 import './pro.css';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SPONSORS = 'https://github.com/sponsors/Kuloka';
+const PATREON = 'https://www.patreon.com/openconstructor';
+const BACK = { on: 'Patreon connected: Pro is on.', none: "Patreon connected, but there's no active Pro membership on it yet.", taken: 'That Patreon account is already connected to another openconstructor account.', cancelled: 'Patreon connection cancelled.', error: "Couldn't connect Patreon. Try again in a minute." };
 const PERKS = [
   ['kyvon-1', 'Our own design model answers every generation: sharper type, palettes and layouts.'],
   ['Analytics', 'Views of each published page by day, country and the site visitors came from.'],
@@ -46,25 +47,39 @@ export async function openPro(){
   const m = modal('proModal');
   m.innerHTML = `<div class="modal-card pro-card" role="dialog">${head('openconstructor Pro')}<div class="pro-body"><p class="pro-muted">loading…</p></div></div>`;
   const st = await proStatus(true);
-  const sponsor = st.sponsor || SPONSORS;
   const usage = st.usage ? `<div class="pro-usage"><div class="pro-usage-row"><span>kyvon-1 today</span><span>${st.usage.today}%</span></div><div class="pro-bar"><i style="width:${st.usage.today}%"></i></div>
     <div class="pro-usage-row"><span>this week</span><span>${st.usage.week}%</span></div><div class="pro-bar"><i style="width:${st.usage.week}%"></i></div>
     <p class="pro-muted">When it runs out, generations keep going on the free model.</p></div>` : '';
+  const viaPatreon = st.patreonReady || !st.sponsor;
   const steps = !st.signedIn
     ? `<div class="pro-actions"><button class="btn primary" type="button" data-pro="signin">sign in to get Pro</button></div>`
-    : st.pro ? '' : `<ol class="pro-steps">
+    : st.pro ? '' : viaPatreon ? `<ol class="pro-steps">
+        <li><span>Join the Pro tier on Patreon, $5 a month</span><a class="btn primary" href="${esc(st.patreon || PATREON)}" target="_blank" rel="noopener">join</a></li>
+        <li class="${st.patreonLinked ? 'done' : ''}"><span>Connect Patreon to this account</span>${st.patreonLinked ? '<b>connected</b>' : '<button class="btn" type="button" data-pro="patreon">connect Patreon</button>'}</li>
+        <li><span>Pro turns on within a minute</span><button class="btn" type="button" data-pro="check">check again</button></li>
+      </ol>` : `<ol class="pro-steps">
         <li class="${st.github ? 'done' : ''}"><span>Link your GitHub account</span>${st.github ? `<b>@${esc(st.github)}</b>` : '<button class="btn" type="button" data-pro="link">link GitHub</button>'}</li>
-        <li><span>Sponsor on GitHub, $5 a month</span><a class="btn primary" href="${esc(sponsor)}" target="_blank" rel="noopener">sponsor</a></li>
+        <li><span>Sponsor on GitHub, $5 a month</span><a class="btn primary" href="${esc(st.sponsor)}" target="_blank" rel="noopener">sponsor</a></li>
         <li><span>Pro turns on within a minute</span><button class="btn" type="button" data-pro="check">check again</button></li>
       </ol>`;
   m.querySelector('.pro-body').innerHTML = `
-    <p class="pro-state">${st.pro ? '<b>Pro is on.</b> Thank you for keeping openconstructor going.' : 'Pro is $5 a month through GitHub Sponsors. Everything free stays free.'}</p>
+    <p class="pro-state">${st.pro ? '<b>Pro is on.</b> Thank you for keeping openconstructor going.' : `Pro is $5 a month through ${viaPatreon ? 'Patreon' : 'GitHub Sponsors'}. Everything free stays free.`}</p>
     ${usage}
     <ul class="pro-perks">${PERKS.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul>
     ${steps}
     ${st.signedIn && st.ready === false ? '<p class="pro-muted">Pro isn\'t switched on on the server yet.</p>' : ''}`;
   m.querySelector('[data-pro="signin"]')?.addEventListener('click', () => { m.classList.add('hidden'); openAuth('signin'); });
   m.querySelector('[data-pro="check"]')?.addEventListener('click', openPro);
+  m.querySelector('[data-pro="patreon"]')?.addEventListener('click', async e => {
+    e.target.disabled = true;
+    const s = await session();
+    try {
+      const r = await fetch('/api/patreon/start', { method: 'POST', headers: { Authorization: 'Bearer ' + (s?.access_token || '') } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) throw new Error(j.error || 'Patreon is not available right now');
+      location.href = j.url;
+    } catch (err) { e.target.disabled = false; studio.status(`couldn't open Patreon: ${err.message}`, 'error'); }
+  });
   m.querySelector('[data-pro="link"]')?.addEventListener('click', async e => {
     e.target.disabled = true;
     const { error } = await supabase.auth.linkIdentity({ provider: 'github', options: { redirectTo: location.origin + location.pathname + '?pro=1' } });
@@ -179,7 +194,12 @@ function b64(bytes){ let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) 
 // Back from GitHub: finish the export that was waiting for the token; back from linking: show the Pro window again.
 (async () => {
   const q = new URLSearchParams(location.search);
-  if (q.get('pro') === '1') { history.replaceState(null, '', location.pathname + location.hash); setTimeout(openPro, 600); }
+  const back = q.get('pro');
+  if (back) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (BACK[back]) setTimeout(() => studio.status(BACK[back], back === 'on' ? 'ok' : back === 'none' || back === 'cancelled' ? 'warn' : 'error'), 800);
+    setTimeout(openPro, 600);
+  }
   const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
   if (!pending) return;
   sessionStorage.removeItem(PENDING);

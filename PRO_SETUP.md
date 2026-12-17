@@ -1,8 +1,8 @@
 # openconstructor Pro: switching it on
 
-Pro is $5/month through GitHub Sponsors. It gives: kyvon-1 for every generation (with a daily allowance shown in %),
+Pro is $5/month through Patreon (GitHub Sponsors also works, if it is ever approved). It gives: kyvon-1 for every generation (with a daily allowance shown in %),
 page analytics, export to a GitHub repository, and published pages without the badge. Everything free stays free.
-Code: `server/pro.js` (worker), `pro.js` + `pro.css` (editor), `supabase/pro.sql` (database).
+Code: `server/pro.js` + `server/patreon.js` (worker), `pro.js` + `pro.css` (editor), `supabase/pro.sql` (database).
 
 Until the steps below are done, nobody is Pro and everything works exactly as before.
 
@@ -10,20 +10,37 @@ Until the steps below are done, nobody is Pro and everything works exactly as be
 
 Run `supabase/pro.sql` in the Supabase SQL editor (after `publish.sql` and `manage.sql`).
 
-Supabase → Authentication → Sign In / Providers → turn on **Allow manual linking**, so people who signed up
-with Google or e-mail can link GitHub from the Pro window.
+Supabase → Authentication → Sign In / Providers → turn on **Allow manual linking** (GitHub export and
+GitHub Sponsors link a GitHub account to an existing one).
 
-## 2. GitHub Sponsors
+## 2. Patreon
 
-1. Make a monthly tier of **$5** (anything ≥ `PRO_MIN_USD` counts) at github.com/sponsors/<you>/dashboard/tiers.
-2. Webhook: github.com/sponsors/<you>/dashboard/webhooks → Add webhook
-   - Payload URL: `https://openconstructor.pw/api/sponsors/webhook`
-   - Content type: `application/json`
-   - Secret: a long random string, then `npx wrangler secret put SPONSORS_WEBHOOK_SECRET` with the same string
-3. Sponsors from before the webhook existed: add them by hand in SQL
-   (`insert into public.sponsors (github_id, login, monthly) values (<id>, '<login>', 5);`).
-4. Giving Pro by hand (yourself, a crypto payment, a gift):
-   `insert into public.pro_grants (user_id, until) values ('<auth user id>', now() + interval '30 days');`
+1. Become a creator at https://www.patreon.com/create, make a **$5/month** tier, publish the page
+   (text ready in `promo/patreon-launch.md`). Payouts: Settings → Payouts → Payoneer or bank transfer.
+2. API client: https://www.patreon.com/portal/registration/register-clients → Create Client
+   - Redirect URIs: `https://openconstructor.pw/api/patreon/callback`
+   - Client API Version: 2
+3. Webhook: https://www.patreon.com/portal/registration/register-webhooks
+   - URL: `https://openconstructor.pw/api/patreon/webhook`
+   - Triggers: `members:create`, `members:update`, `members:delete`
+4. Secrets and vars (PowerShell, from the project folder):
+
+       npx wrangler secret put PATREON_CLIENT_SECRET    # "Client Secret" of the API client
+       npx wrangler secret put PATREON_WEBHOOK_SECRET   # "Secret" shown next to the webhook
+
+   In `wrangler.jsonc` → `vars`:
+   `"PATREON_CLIENT_ID": "<Client ID>"`, `"PATREON_URL": "https://www.patreon.com/<your page>"`,
+   optionally `"PATREON_TIER_ID": "<id>"` (without it any paid membership counts).
+
+How it works for a buyer: joins on Patreon → in the editor: avatar → openconstructor Pro → "connect Patreon".
+
+Giving Pro by hand (yourself, a gift):
+`insert into public.pro_grants (user_id, until) values ('<auth user id>', now() + interval '30 days');`
+
+### GitHub Sponsors (optional, only if the application gets approved)
+
+Tier of $5 + webhook `https://openconstructor.pw/api/sponsors/webhook` (application/json) with a secret,
+then `npx wrangler secret put SPONSORS_WEBHOOK_SECRET` and `"SPONSORS_URL"` in vars.
 
 ## 3. The Pro model
 
@@ -55,7 +72,9 @@ public). It is added to every generation, free and Pro:
 
     Get-Content .secrets/design-rules.md -Raw | npx wrangler secret put DESIGN_RULES   # PowerShell
 
-## 5. Vars
+## 5. Deploy
 
-In `wrangler.jsonc` → `vars`: `"SPONSORS_URL": "https://github.com/sponsors/<you>"`, optionally `"PRO_MIN_USD": "5"`.
-Then `npm run deploy`, and `npm run deploy:domains` so custom domains also drop the badge for Pro authors.
+    npm run deploy
+    npm run deploy:domains
+
+Custom domains drop the badge for Pro authors only if `SUPABASE_SERVICE_ROLE_KEY` is also set for the domains worker.
