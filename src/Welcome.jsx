@@ -32,19 +32,9 @@ const ICONS = {
 
 const EXAMPLES = [
   'Coffee shop landing page with menu and reviews',
-  'Sign-up form with social logins',
-  'Product card with price and add-to-cart',
+  'Portfolio for a product designer',
   'Dark analytics dashboard',
 ];
-const HERO_MODES = [
-  { id: 'build', label: 'Build', icon: ICO(ICONS.build),
-    placeholder: 'Describe what to build… e.g. a coffee shop landing page', button: 'Build ✦', hint: 'A page on the canvas: edit any block, export HTML, React or Roblox.', examples: null },
-  { id: 'code', label: 'Code', icon: ICO(ICONS.code),
-    placeholder: 'Describe an app… e.g. an expense tracker', button: 'Make app ✦', hint: 'A working mini-app with logic: it runs right away, errors go back to the AI.', examples: ['Expense tracker with categories', 'Flashcards for learning words', 'Workout timer with rounds', 'Snake game'] },
-  { id: 'chat', label: 'Chat', icon: ICO(ICONS.chat),
-    placeholder: 'Ask anything…', button: 'Send', hint: 'A plain chat with any model — Claude, GPT, Gemini and others.', examples: ['Explain how CSS grid works', 'Ideas for a landing page headline', 'Write a short welcome email for new users', 'Fix this JavaScript error'] },
-];
-
 // ─── Template thumbnail: the same page as in the editor, scaled to the card ───
 function tplDoc(t){
   const body = t.items.map(i => i.full
@@ -65,10 +55,10 @@ function Thumb({ t }){
 // ─── The stage: three AI cursors build a page on a canvas, on repeat. ───
 // Whatever is typed into the hero prompt becomes the headline of the page being built, live.
 const SHOWS = [
-  { prompt: 'Coffee shop landing page with menu and reviews', brand: 'Bean & Co', slug: 'bean-co', badge: 'Fresh roast daily', title: 'Coffee worth waking up for', sub: 'Single-origin beans, roasted every morning two streets away.', cta: 'See the menu', accent: '#b07a45', cards: ['Espresso bar', 'Fresh pastries', '4.9 ★ reviews'] },
-  { prompt: 'Landing page for a fitness app', brand: 'Pulse', slug: 'pulse', badge: 'New: sleep-aware plans', title: 'Train smarter, not longer', sub: 'Plans that adapt to your week, your sleep and your mood.', cta: 'Start free', accent: '#16a34a', cards: ['Adaptive plans', 'Live coaching', 'Progress charts'] },
-  { prompt: 'Homepage for an analytics startup', brand: 'Metricly', slug: 'metricly', badge: '50+ integrations', title: 'Every number, one calm dashboard', sub: 'Connect your tools in minutes and see what actually moves.', cta: 'Book a demo', accent: '#6f60f2', cards: ['50+ sources', 'Real-time alerts', 'Team reports'] },
-  { prompt: 'Portfolio for a product designer', brand: 'Mira Kova', slug: 'mira', badge: 'Open to projects', title: 'I design products people keep', sub: 'Ten years of apps, brands and systems for teams that ship.', cta: 'View work', accent: '#2563eb', cards: ['Case studies', 'Design systems', 'Say hello'] },
+  { prompt: 'Coffee shop landing page with menu and reviews', brand: 'Bean & Co', slug: 'bean-co', badge: 'Fresh roast daily', title: 'Coffee worth waking up for', sub: 'Single-origin beans, roasted every morning two streets away.', cta: 'See the menu', look: { '--pg-bg': '#f2e9dc', '--pg-fg': '#2a1b12', '--pg-card': '#f8f1e7', '--pg-display': "'Fraunces', Georgia, serif", '--pg-weight': 600, '--pg-track': '-.03em', '--pg-r': '3px', '--pg-ink': '#fff8ee' }, accent: '#b4532a', cards: ['Espresso bar', 'Fresh pastries', '4.9 ★ reviews'] },
+  { prompt: 'Landing page for a fitness app', brand: 'Pulse', slug: 'pulse', badge: 'New: sleep-aware plans', title: 'Train smarter, not longer', sub: 'Plans that adapt to your week, your sleep and your mood.', cta: 'Start free', look: { '--pg-bg': '#10130f', '--pg-fg': '#eef4e6', '--pg-card': '#171c15', '--pg-display': "'Archivo Black', Impact, sans-serif", '--pg-weight': 400, '--pg-track': '-.01em', '--pg-case': 'uppercase', '--pg-size': '4.2cqw', '--pg-r': '0px', '--pg-ink': '#10130f' }, accent: '#c8f031', cards: ['Adaptive plans', 'Live coaching', 'Progress charts'] },
+  { prompt: 'Homepage for an analytics startup', brand: 'Metricly', slug: 'metricly', badge: '50+ integrations', title: 'Every number, one calm dashboard', sub: 'Connect your tools in minutes and see what actually moves.', cta: 'Book a demo', look: { '--pg-bg': '#f3f3f0', '--pg-fg': '#111214', '--pg-card': '#ffffff', '--pg-display': "'Space Grotesk', system-ui, sans-serif", '--pg-weight': 600, '--pg-track': '-.04em', '--pg-r': '2px', '--pg-ink': '#ffffff' }, accent: '#1f4bff', cards: ['50+ sources', 'Real-time alerts', 'Team reports'] },
+  { prompt: 'Portfolio for a product designer', brand: 'Mira Kova', slug: 'mira', badge: 'Open to projects', title: 'I design products people keep', sub: 'Ten years of apps, brands and systems for teams that ship.', cta: 'View work', look: { '--pg-bg': '#ebe6dd', '--pg-fg': '#191714', '--pg-card': '#f3efe8', '--pg-display': "'Instrument Serif', Georgia, serif", '--pg-weight': 400, '--pg-italic': 'italic', '--pg-track': '-.02em', '--pg-size': '5.6cqw', '--pg-r': '99px', '--pg-ink': '#fbf7f0' }, accent: '#c4422b', cards: ['Case studies', 'Design systems', 'Say hello'] },
 ];
 const AGENTS = [
   { name: 'Navbar', color: '#a79dff' },
@@ -133,7 +123,7 @@ function Stage({ text }){
     return ['', tr('planning')];
   };
   return (
-    <div className={'wl-stage' + (ph === 10 || ph === 0 ? ' fade' : '')} ref={ref} data-len={s.title.length} aria-hidden="true" data-no-i18n="" style={{ '--pa': s.accent }}>
+    <div className={'wl-stage' + (ph === 10 || ph === 0 ? ' fade' : '')} ref={ref} data-len={s.title.length} aria-hidden="true" data-no-i18n="" style={{ '--pa': s.accent, ...s.look }}>
       <div className="st-bar">
         <span className="st-dots"><i /><i /><i /></span>
         <span className="st-url"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>openconstructor.pw/p/<b>{custom ? 'my-page' : s.slug}</b></span>
@@ -141,7 +131,7 @@ function Stage({ text }){
       </div>
       <div className="st-body">
         <div className="st-canvas">
-          <div className="st-page">
+          <div className="st-page" data-look="">
             <div className={'st-b st-nav' + st(3)} data-tag={tr('Navbar')}>
               <span className="st-brand"><i />{s.brand}</span>
               <span className="st-links"><i /><i /><i /></span>
@@ -504,14 +494,6 @@ function Templates({ close }){
   );
 }
 
-// the hero's second line keeps changing
-const ROTATE = ['with words and blocks', 'with Claude, GPT and Gemini', 'from a screenshot', 'in a few minutes'];
-function Rotator(){
-  const [i, setI] = useState(0);
-  useEffect(() => { if (calm()) return; const t = setInterval(() => setI(n => (n + 1) % ROTATE.length), 2800); return () => clearInterval(t); }, []);
-  return <span className="wl-title-line wl-rot"><span key={i} className="wl-rot-word">{tr(ROTATE[i])}</span></span>;
-}
-
 export default function Welcome(){
   const shouldShow = () => location.hash === '#welcome' || !localStorage.getItem('oc-welcomed');
   const [open, setOpen] = useState(() => { try { return shouldShow(); } catch { return true; } });
@@ -527,6 +509,8 @@ export default function Welcome(){
   useEffect(() => {
     if (!open || !scroller.current) return;
     if (swarmRef.current && !swarmRef.current.firstChild) swarmRef.current.append(swarmGlyph());
+    // the demo pages each have their own type: load those faces once
+    if (!document.getElementById('wl-stage-fonts')) document.head.append(Object.assign(document.createElement('link'), { id: 'wl-stage-fonts', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fraunces:opsz,wght@9..144,600&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@600&display=swap' }));
     const root = scroller.current;
     const fx = [reveal(root), tiltIn(root, root?.querySelector('.wl-stage')), countUp(root)];
     const onScroll = () => setScrolled(root.scrollTop > 8);
@@ -559,17 +543,9 @@ export default function Welcome(){
   const build = text => { const v = text.trim(); if (!v) return; close(() => prefillPrompt(v)); };
   const [challenge, setChallenge] = useState(null);
   useEffect(() => { getChallenge().then(c => c && setChallenge(c)); }, []);
-  const [heroMode, setHeroMode] = useState('build');
-  const heroInput = useRef(null), heroModes = useRef(null), navModes = useRef(null);
-  useEffect(() => { if (!open) return; pill(heroModes.current); pill(navModes.current, { hover: true }); }, [open]);
-  const hm = HERO_MODES.find(m => m.id === heroMode);
-  // Build → the editor's AI makes a page; Code → a working mini-app; Chat → a plain conversation, the question already sent
-  const start = text => {
-    const v = text.trim(); if (!v) return; track('template'); setIdea('');
-    if (heroMode === 'code') close(() => openCode({ prompt: v }));
-    else if (heroMode === 'chat') close(() => startChat(v));
-    else build(v);
-  };
+  const heroInput = useRef(null);
+  // one way in: describe a page → the editor's AI builds it. Code and Chat are a click away under the prompt.
+  const start = text => { const v = text.trim(); if (!v) return; track('template'); setIdea(''); build(v); };
 
   if (!open) return null;
   return (
@@ -577,18 +553,19 @@ export default function Welcome(){
       <div className="wl-bg" aria-hidden="true" />
       <header className={'wl-nav' + (scrolled ? ' scrolled' : '')}>
         <div className="wl-brand"><Logo size={22} /><span><i>open</i>constructor</span></div>
-        <nav className="wl-modes" aria-label="Modes" ref={navModes}>
-          <i className="pill-thumb" aria-hidden="true" />
-          {['build', 'code', 'chat'].map(m => <button key={m} onClick={() => close(() => goMode(m, { instant: true }))}><span dangerouslySetInnerHTML={{ __html: ICO(ICONS[m]) }} />{tr(m[0].toUpperCase() + m.slice(1))}</button>)}
+        <nav className="wl-links" aria-label="Sections">
+          <button onClick={() => go('wl-templates')}>{tr('Templates')}</button>
+          <a href="/gallery">{tr('Gallery')}</a>
+          <button onClick={() => go('wl-how')}>{tr('How it works')}</button>
         </nav>
         <div className="wl-nav-end">
           <span className="wl-star" ref={el => { if (el && !el.firstChild) el.append(starButton('in-welcome')); }} />
           <div className="wl-more" ref={moreRef}>
             <button className={'wl-more-btn' + (more ? ' on' : '')} onClick={() => setMore(v => !v)} aria-expanded={more}>{tr('More')}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             {more && <div className="wl-more-menu" role="menu">
-              <button role="menuitem" onClick={() => { setMore(false); go('wl-how'); }}>{tr('How it works')}</button>
-              <button role="menuitem" onClick={() => { setMore(false); go('wl-templates'); }}>{tr('Templates')}</button>
-              <a role="menuitem" href="/gallery">{tr('Gallery')}</a>
+              <button role="menuitem" onClick={() => close(() => goMode('code', { instant: true }))}>{tr('Code: apps with logic')}</button>
+              <button role="menuitem" onClick={() => close(() => goMode('chat', { instant: true }))}>{tr('Chat with any model')}</button>
+              <div className="wl-more-sep" />
               <a role="menuitem" href="/top-ai">{tr('Top AI models')}</a>
               <a role="menuitem" href="/ai-models">{tr('AI models')}</a>
               <a role="menuitem" href="https://kyvon.org/?ref=openconstructor" target="_blank" rel="noopener">{tr('Kyvon chat')} ↗</a>
@@ -607,28 +584,25 @@ export default function Welcome(){
           ? <a className="wl-badge wl-challenge" href="/gallery#challenge"><span className="wl-dot" /><span>{tr('Weekly challenge')}: <b>{challenge.title}</b> · {timeLeft(challenge.ends)}</span><span aria-hidden="true">→</span></a>
           : <div className="wl-badge"><span className="wl-dot" /><span>AI interface builder · public beta</span></div>}
         <h1 className="wl-title">
-          <span className="wl-title-line">Build interfaces</span>
-          <Rotator />
+          <span className="wl-title-line">Describe a page.</span>
+          <span className="wl-title-line wl-title-2">Get a live site.</span>
         </h1>
-        <p className="wl-sub">Describe it in one sentence — a team of AI agents builds it on a canvas in front of you. Then change any block and export clean code.</p>
+        <p className="wl-sub">AI builds it on a canvas you can edit block by block. Publish it at a link with working forms, or take the code: HTML, React, Roblox.</p>
 
-        {/* one prompt, three modes: what happens on Enter depends on the switch above it */}
-        <div className="wl-hero-modes" role="tablist" aria-label={tr('Mode')} ref={heroModes}>
-          <i className="pill-thumb" aria-hidden="true" />
-          {HERO_MODES.map(m => <button key={m.id} type="button" role="tab" aria-selected={heroMode === m.id} className={heroMode === m.id ? 'on' : ''} onClick={() => { setHeroMode(m.id); heroInput.current?.focus(); }}><span dangerouslySetInnerHTML={{ __html: m.icon }} />{tr(m.label)}</button>)}
-        </div>
-        <form className={'wl-prompt wl-prompt-' + heroMode} onSubmit={e => { e.preventDefault(); start(idea); }}>
+        <form className="wl-prompt wl-prompt-build" onSubmit={e => { e.preventDefault(); start(idea); }}>
           <span className="wl-prompt-swarm" ref={swarmRef} aria-hidden="true" />
-          <input ref={heroInput} value={idea} onChange={e => setIdea(e.target.value)} placeholder={matchMedia('(max-width: 560px)').matches ? tr(hm.placeholder).replace(/….*$/, '…') : tr(hm.placeholder)} aria-label={tr(hm.placeholder)} />
-          <button type="submit" className="wl-btn primary" disabled={!idea.trim()}>{tr(hm.button)}</button>
+          <input ref={heroInput} value={idea} onChange={e => setIdea(e.target.value)} placeholder={matchMedia('(max-width: 560px)').matches ? tr('Describe a page…') : tr('Describe a page… e.g. a coffee shop landing page')} aria-label={tr('Describe a page')} />
+          <button type="submit" className="wl-btn primary" disabled={!idea.trim()}>{tr('Build it')}</button>
         </form>
-        <p className="wl-mode-hint">{heroMode === 'build' && idea.trim() ? <><i className="wl-live-dot" />{tr('Watch the canvas below — your words are already on it')}</> : tr(hm.hint)}</p>
-        <div className="wl-chips" key={heroMode}>
-          {(hm.examples || EXAMPLES).map(x => <button key={x} onClick={() => start(tr(x))}>{tr(x)}</button>)}
+        <div className="wl-chips">
+          {EXAMPLES.map(x => <button key={x} onClick={() => start(tr(x))}>{tr(x)}</button>)}
         </div>
+        <p className="wl-also">{idea.trim()
+          ? <><i className="wl-live-dot" />{tr('Watch the canvas below — your words are already on it')}</>
+          : <>{tr('Need an app with logic?')} <button onClick={() => close(() => goMode('code', { instant: true }))}>{tr('Try Code')}</button> · {tr('Just a question?')} <button onClick={() => close(() => goMode('chat', { instant: true }))}>{tr('Open Chat')}</button></>}</p>
       </section>
 
-      <div className="wl-stage-wrap"><Stage text={heroMode === 'build' ? idea : ''} /></div>
+      <div className="wl-stage-wrap"><Stage text={idea} /></div>
 
       <div className="wl-actions">
         <button className="wl-btn ghost" onClick={() => go('wl-templates')}>Browse templates</button>

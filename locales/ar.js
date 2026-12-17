@@ -1342,4 +1342,18 @@ export default {
   "Try Kyvon": "جرّب Kyvon",
   ", a free AI chat from the same maker →": "، دردشة ذكاء اصطناعي مجانية من نفس المطوّر ←",
   "Kyvon AI chat": "دردشة Kyvon للذكاء الاصطناعي",
+  // start screen, one way in (2026-12-17)
+  "Build it": "أنشئ",
+  "Describe a page.": "صِف صفحة.",
+  "Get a live site.": "واحصل على موقع حي.",
+  "AI builds it on a canvas you can edit block by block. Publish it at a link with working forms, or take the code: HTML, React, Roblox.": "يبنيها الذكاء الاصطناعي على لوحة يمكنك تعديل كل جزء فيها. انشرها برابط مع نماذج تعمل، أو خذ الكود: HTML وReact وRoblox.",
+  "Describe a page… e.g. a coffee shop landing page": "صِف صفحة… مثلًا صفحة هبوط لمقهى",
+  "Describe a page…": "صِف صفحة…",
+  "Describe a page": "صِف صفحة",
+  "Need an app with logic?": "تحتاج تطبيقًا فيه منطق؟",
+  "Try Code": "جرّب الكود",
+  "Just a question?": "مجرد سؤال؟",
+  "Open Chat": "افتح الدردشة",
+  "Code: apps with logic": "الكود: تطبيقات فيها منطق",
+  "Chat with any model": "دردشة مع أي نموذج",
 };

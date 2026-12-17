@@ -512,15 +512,13 @@ scenario('plain chat: searches the web when asked, shows sources', async (ed, o)
   assert.equal((await ed.ev(`window.__webCalls`)).length, 1, 'no search for a greeting');
 });
 
-// the welcome screen's prompt in "Chat" mode opens the chat with the question already asked
-scenario('plain chat: started from the welcome screen prompt', async (ed, o) => {
+// the welcome screen builds pages; Chat is one click away under the prompt
+scenario('plain chat: opened from the welcome screen', async (ed, o) => {
   o.reply = () => ({ sse: [{ choices: [{ delta: { content: 'Hi from chat' } }] }] });
   await ed.ev(`(document.getElementById('homeBtn').click(), 1)`); await sleep(900);
-  await ed.ev(`([...document.querySelectorAll('.wl-hero-modes button')][2].click(), 1)`); await sleep(200);
-  assert.equal(await ed.ev(`document.querySelector('.wl-prompt button[type=submit]').textContent`), 'Send');
-  await ed.ev(`(() => { const i = document.querySelector('.wl-prompt input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'hello'); i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.wl-prompt button[type=submit]').click(); return 1; })()`);
-  assert.ok(await ed.until(`!document.getElementById('chatWorkspace').classList.contains('hidden') && /Hi from chat/.test(document.querySelector('.och-msg.ai')?.textContent || '')`), 'the chat opened and answered');
-  assert.equal(await ed.ev(`document.querySelector('.och-bubble').textContent`), 'hello');
+  assert.equal(await ed.ev(`document.querySelector('.wl-prompt button[type=submit]').textContent`), 'Build it');
+  await ed.ev(`([...document.querySelectorAll('.wl-also button')][1].click(), 1)`);
+  assert.ok(await ed.until(`!document.getElementById('chatWorkspace').classList.contains('hidden')`), 'the chat opened');
   assert.equal((await ed.items()).length, 0, 'nothing on the canvas');
 });
 

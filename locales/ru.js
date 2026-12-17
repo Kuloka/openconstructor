@@ -1372,4 +1372,18 @@ export default {
   "Share": "Поделиться",
   "Video ready: the canvas only.": "Видео готово: только холст.",
   "Video ready.": "Видео готово.",
+  // start screen, one way in (2026-12-17)
+  "Build it": "Создать",
+  "Describe a page.": "Опишите страницу.",
+  "Get a live site.": "Получите живой сайт.",
+  "AI builds it on a canvas you can edit block by block. Publish it at a link with working forms, or take the code: HTML, React, Roblox.": "ИИ соберёт её на холсте, где можно править каждый блок. Опубликуйте по ссылке с работающими формами или заберите код: HTML, React, Roblox.",
+  "Describe a page… e.g. a coffee shop landing page": "Опишите страницу… например, лендинг кофейни",
+  "Describe a page…": "Опишите страницу…",
+  "Describe a page": "Опишите страницу",
+  "Need an app with logic?": "Нужно приложение с логикой?",
+  "Try Code": "Откройте Код",
+  "Just a question?": "Просто вопрос?",
+  "Open Chat": "Откройте Чат",
+  "Code: apps with logic": "Код: приложения с логикой",
+  "Chat with any model": "Чат с любой моделью",
 };
